@@ -323,25 +323,27 @@ How CI gets triggered depends on the coupling from Step 4:
 1. **Start the watch** with the Bash tool's `run_in_background`, and keep its state file outside the repo:
 
    ```bash
-   bash <skill dir>/scripts/pr_watch.sh <pr> --state-file ~/.claude/land-watch/<owner>-<repo>/<pr>.json --fresh
+   bash <skill dir>/scripts/pr_watch.sh <pr> --state-file ~/.claude/land-watch/<owner>-<repo>/<pr>.json
    ```
 
-   It polls the PR every 2 minutes with `gh` and exits when something needs Claude: a check fails, every check has finished, a new comment, review or inline comment, a new head commit, a merge conflict starts or ends, or the review decision changes. A check that starts, or passes while others still run, doesn't wake it. Exit 3 means the PR was merged or closed, 4 that 7 days passed with no event, 2 that `gh` failed 10 times in a row, and 64 bad arguments or no `jq`. Don't poll or sleep while it runs: its exit is the notification.
+   Add `--pushed <sha>` when you pushed `<sha>` since the state file was last written (on a resumed PR).
+
+   It polls the PR every 2 minutes with `gh` and exits when something needs Claude: a check fails, every check has finished, a new comment, review or inline comment from anyone but your `gh` account (your own replies don't wake it), a new head commit, a merge conflict starts or ends, or the review decision changes. A check that starts, or passes while others still run, doesn't wake it. On a first watch, check results and a conflict that are already there wake it at once. Exit 3 means the PR was merged or closed, 4 that 7 days passed with no event, 2 that `gh` failed 10 times in a row, and 64 bad arguments or no `jq`. Don't poll or sleep while it runs: its exit is the notification.
 2. **Tell the user in one line**, and end the turn: "PR #<n> is open, reviewed and verified. I'm watching it in the background and will fix CI failures, conflicts and review comments, and merge when every gate passes. Keep this session open; if it closes, type `/land` to resume."
 3. **On each event (exit 0)**, read the summary the script prints, then act on what changed:
    - **A failed check:** read the log (`gh run view <run> --log-failed`) and fix the root cause as in Step 3.
    - **A new comment, review or inline comment:** read the new ones (`gh pr view <pr> --comments`, `gh api repos/{owner}/{repo}/pulls/<pr>/comments`). Handle each as Step 4's "Consuming the reviewer's output" says: check it against the diff, push back when it is wrong, and reply in its thread. Step 4's round limit applies. A redesign goes to the user.
-   - **A merge conflict:** merge the base into the branch (`git merge origin/<base>`), resolve it, and run Step 3. Don't rebase: a force-push rewrites the commits that review and verification covered.
+   - **A merge conflict:** fetch the base and merge it into the branch (`git fetch origin <base>`, then `git merge origin/<base>`), resolve it, and run Step 3. Don't rebase: a force-push rewrites the commits that review and verification covered.
    - **A new head that you didn't push:** a teammate pushed. Fetch it (`git fetch origin <branch>`, then `git merge --ff-only origin/<branch>`), and send its code through Step 4, and through Step 3b when it changes behavior.
    - **Every check finished green, or the review decision changed:** go to Step 7. If changes were requested, handle them as state B2.
 
    Land's own fixes keep every gate. Commit them with the hooks on, as one commit per pass. Send every fix through Step 4's review before the push, and behavior changes through Step 3b too. Fixes to docs, tests or comments don't need Step 3b. Refresh the PR body when the docs or a verdict change (Step 5).
-4. **Start the watch again.** After your own push, use `--fresh`, so the watch doesn't wake on the head you just pushed. In a pre-merge-gated repo, also start the one CI run on the new head first (`gh pr ready --undo <pr>`, then `gh pr ready <pr>`), because a push to a ready PR fires nothing. With no push (a reply only, or a finding you declined), start it without `--fresh`, so events that came while you worked still wake it.
+4. **Start the watch again.** After your own push, add `--pushed <sha>` with the head you pushed. The watch then accepts that head and waits for its checks, and keeps every other event, such as a comment that came while you worked. In a pre-merge-gated repo, first start the one CI run on the new head with the mechanism chosen above, because a push to a ready PR fires nothing: `gh pr ready --undo <pr>` then `gh pr ready <pr>` for a `ready_for_review` trigger, `gh workflow run` for `workflow_dispatch`, or the merge queue for `merge_group`. With no push (a reply only, or a finding you declined), start it without `--pushed`.
 5. **On exit 3**, a merged PR goes to Step 8, and a closed one is reported and left. **On exit 4 or 2**, report it to the user and stop. `/land` resumes later.
 
 **Merge without asking** when Step 7's gates pass. The user asked for the PR to land, and Step 7's gates are the condition. A project's policy that asks the author to approve each merge still applies: then ask.
 
-**If the session closes**, the watch stops. Step 0 classifies the PR again at the next `/land`, and Step 6 starts the watch without `--fresh`, from the state file, so the events it missed wake it at once.
+**If the session closes**, the watch stops. Step 0 classifies the PR again at the next `/land`, and Step 6 starts the watch from the state file, so the events it missed wake it at once.
 
 **A release PR (state R)** is watched the same way, but nothing is committed to its head, which is the release source. A fix goes through its own PR into the source (Rules), and the watch then wakes on the new head.
 
