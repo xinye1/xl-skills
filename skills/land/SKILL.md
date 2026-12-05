@@ -338,12 +338,12 @@ How CI gets triggered depends on the coupling from Step 4:
    - **Every check finished green, or the review decision changed:** go to Step 7. If changes were requested, handle them as state B2.
 
    Land's own fixes keep every gate. Commit them with the hooks on, as one commit per pass. Send every fix through Step 4's review before the push, and behavior changes through Step 3b too. Fixes to docs, tests or comments don't need Step 3b. Refresh the PR body when the docs or a verdict change (Step 5).
-4. **Start the watch again.** After your own push, add `--pushed <sha>` with the head you pushed. The watch then accepts that head and waits for its checks, and keeps every other event, such as a comment that came while you worked. In a pre-merge-gated repo, first start the one CI run on the new head with the mechanism chosen above, because a push to a ready PR fires nothing: `gh pr ready --undo <pr>` then `gh pr ready <pr>` for a `ready_for_review` trigger, `gh workflow run` for `workflow_dispatch`, or the merge queue for `merge_group`. With no push (a reply only, or a finding you declined), start it without `--pushed`.
+4. **Start the watch again.** After your own push, add `--pushed <sha>` with the head you pushed. The watch then accepts that head and waits for its checks, and keeps every other event, such as a comment that came while you worked. In a pre-merge-gated repo, first start the one CI run on the new head with the mechanism chosen above, because a push to a ready PR fires nothing: `gh pr ready --undo <pr>` then `gh pr ready <pr>` for a `ready_for_review` trigger, `gh workflow run` for `workflow_dispatch`, or the merge queue for `merge_group`. With no push (a reply only, or a finding you declined), add `--handled`. Each restart after an event needs one of the two: the watch keeps an event pending until then, so an event that a closed session left unhandled is reported again.
 5. **On exit 3**, a merged PR goes to Step 8, and a closed one is reported and left. **On exit 4 or 2**, report it to the user and stop. `/land` resumes later.
 
 **Merge without asking** when Step 7's gates pass. The user asked for the PR to land, and Step 7's gates are the condition. A project's policy that asks the author to approve each merge still applies: then ask.
 
-**If the session closes**, the watch stops. Step 0 classifies the PR again at the next `/land`, and Step 6 starts the watch from the state file, so the events it missed wake it at once.
+**If the session closes**, the watch stops. Step 0 classifies the PR again at the next `/land`, and Step 6 starts the watch from the state file without `--handled`, so the event it was handling, and the events it missed, wake it at once.
 
 **A release PR (state R)** is watched the same way, but nothing is committed to its head, which is the release source. A fix goes through its own PR into the source (Rules), and the watch then wakes on the new head.
 

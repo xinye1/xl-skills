@@ -4,7 +4,7 @@
 # land runs this in the background after the push (Step 6), so the session
 # needs no model turn while it waits. Each exit wakes Claude once.
 #
-#   pr_watch.sh <pr> --state-file <file> [--pushed SHA] [--interval SEC] [--max-hours H]
+#   pr_watch.sh <pr> --state-file <file> [--handled | --pushed SHA] [--interval SEC] [--max-hours H]
 #
 # A wake event is one of: a check fails; every check has finished and the set
 # of results differs; a new comment, review or inline review comment from
@@ -14,10 +14,13 @@
 # that saves a model turn per check. A failure wakes at once, and the rest of
 # the results wake once, when the last check finishes.
 #
-# The state file keeps the last fingerprint, so events that happen while Claude
-# handles the previous one are not lost when it starts the watch again.
-# --pushed SHA says that Claude itself pushed SHA: the watch accepts that head
-# and its checks start from nothing, and keeps every other part of the state.
+# The state file keeps the fingerprint of what Claude has handled. An event is
+# written to <file>.next, and becomes the state only when Claude starts the
+# watch again with --handled (it dealt with the event) or --pushed SHA (it
+# dealt with it and pushed SHA: the watch accepts that head, and its checks
+# start from nothing). A watch started with neither, as after a closed
+# session, reports an unhandled event again at once. Events that come while
+# Claude works are not lost either: they differ from <file>.next too.
 # With no state file, the PR as it is now is the baseline, except that its
 # checks start from nothing and it counts as mergeable: check results and a
 # conflict that are already there wake the watch at once.
@@ -27,10 +30,10 @@
 # usage or no jq.
 set -u -o pipefail
 
-usage() { echo "usage: pr_watch.sh <pr> --state-file <file> [--pushed SHA] [--interval SEC] [--max-hours H]" >&2; exit 64; }
+usage() { echo "usage: pr_watch.sh <pr> --state-file <file> [--handled | --pushed SHA] [--interval SEC] [--max-hours H]" >&2; exit 64; }
 number() { case $1 in '' | *[!0-9]*) usage ;; esac; }
 
-pr="" state_file="" pushed="" interval=120 max_hours=168
+pr="" state_file="" pushed="" handled=0 interval=120 max_hours=168
 while [ $# -gt 0 ]; do
 	case $1 in
 	--state-file | --pushed | --interval | --max-hours)
@@ -42,6 +45,7 @@ while [ $# -gt 0 ]; do
 		--max-hours) max_hours=$2 ;;
 		esac
 		shift 2 ;;
+	--handled) handled=1; shift ;;
 	-*) usage ;;
 	*) [ -z "$pr" ] || usage; pr=$1; shift ;;
 	esac
@@ -98,6 +102,9 @@ take() { # take VAR — a snapshot, retrying while gh fails
 
 # Checks start from nothing, and the PR counts as mergeable, so results and a
 # conflict that are already there are events.
+if [ -s "$state_file.next" ] && { [ "$handled" = 1 ] || [ -n "$pushed" ]; }; then
+	mv "$state_file.next" "$state_file"
+fi
 new=false
 if [ -s "$state_file" ]; then base=$(cat "$state_file"); else take base; new=true; fi
 base=$(jq -c --arg pushed "$pushed" --argjson new "$new" '
@@ -110,10 +117,11 @@ while :; do
 	take now
 	# GitHub reports UNKNOWN while it computes mergeability: keep the last value.
 	# Checks that start, or still run with none failed, are not an event either:
-	# keep the last results until every check has finished.
+	# keep the last results until every check has finished. On a new head the
+	# last results belong to the old head, so they start from nothing.
 	now=$(jq -c --argjson b "$base" '
 		(if .mergeable == "UNKNOWN" then .mergeable = $b.mergeable else . end)
-		| if .checks == "running" then .checks = $b.checks else . end' <<<"$now")
+		| if .checks == "running" then .checks = (if .head == $b.head then $b.checks else [] end) else . end' <<<"$now")
 	state=$(jq -r .state <<<"$now")
 	if [ "$state" != OPEN ]; then
 		printf '%s\n' "$now" >"$state_file"
@@ -121,7 +129,7 @@ while :; do
 		exit 3
 	fi
 	if [ "$now" != "$base" ]; then
-		printf '%s\n' "$now" >"$state_file"
+		printf '%s\n' "$now" >"$state_file.next"
 		echo "pr_watch: PR #$pr changed"
 		jq -rn --argjson b "$base" --argjson n "$now" '
 			$n | keys[] as $k | select($b[$k] != $n[$k])

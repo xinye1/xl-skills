@@ -46,10 +46,11 @@ seed() { # seed NAME SNAPSHOT — the state file a watch leaves after seeing SNA
 	printf '%s\n' "$2" >"$tmp/$1.seed"
 	rm -f "$tmp/$1.state" "$tmp/$1.sctr"
 	CTR="$tmp/$1.sctr" SNAPS="$tmp/$1.seed" "$here/pr_watch.sh" 7 --state-file "$tmp/$1.state" --interval 0 --max-hours 0 >/dev/null 2>&1
+	[ ! -e "$tmp/$1.state.next" ] || mv "$tmp/$1.state.next" "$tmp/$1.state" # the seed's event counts as handled
 }
 run() { # run NAME — runs the watch on $tmp/NAME.snaps
 	rm -f "$tmp/$1.ctr"
-	CTR="$tmp/$1.ctr" SNAPS="$tmp/$1.snaps" "$here/pr_watch.sh" 7 --state-file "$tmp/$1.state" --interval 0 --max-hours "${HOURS:-1}" ${PUSHED:+--pushed "$PUSHED"} >"$tmp/$1.out" 2>&1
+	CTR="$tmp/$1.ctr" SNAPS="$tmp/$1.snaps" "$here/pr_watch.sh" 7 --state-file "$tmp/$1.state" --interval 0 --max-hours "${HOURS:-1}" ${PUSHED:+--pushed "$PUSHED"} ${HANDLED:+--handled} >"$tmp/$1.out" 2>&1
 }
 pend='[{"name":"test","status":"IN_PROGRESS","conclusion":null},{"name":"lint","status":"QUEUED","conclusion":null}]'
 lintok='[{"name":"test","status":"IN_PROGRESS","conclusion":null},{"name":"lint","status":"COMPLETED","conclusion":"SUCCESS"}]'
@@ -62,7 +63,23 @@ run a; rc=$?
 check "exit 0 when every check has finished" [ $rc = 0 ]
 check "no wake while a check still runs" [ "$(cat "$tmp/a.ctr")" = 4 ]
 check "the summary names the checks" grep -q 'checks: \[\] -> \["lint:SUCCESS","test:SUCCESS"\]' "$tmp/a.out"
-check "the state file holds the new fingerprint" grep -q 'lint:SUCCESS' "$tmp/a.state"
+check "the event waits in .next" grep -q 'lint:SUCCESS' "$tmp/a.state.next"
+check "the state file holds only what was handled" grep -q '"checks":\[\]' "$tmp/a.state"
+
+# an event isn't handled until Claude says so: a watch started again without
+# --handled (a closed session) reports it again; with --handled it doesn't
+cp "$tmp/a.snaps" "$tmp/a2.snaps"; cp "$tmp/a.state" "$tmp/a2.state"; cp "$tmp/a.state.next" "$tmp/a2.state.next"
+snap OPEN a "$green" >"$tmp/a2.snaps"
+run a2; rc=$?
+check "an unhandled event is reported again" [ $rc = 0 ]
+cp "$tmp/a.state" "$tmp/a3.state"; cp "$tmp/a.state.next" "$tmp/a3.state.next"
+snap OPEN a "$green" >"$tmp/a3.snaps"
+HANDLED=1 HOURS=0 run a3; rc=$?
+check "a handled event isn't reported again" [ $rc = 4 ]
+cp "$tmp/a.state" "$tmp/a4.state"; cp "$tmp/a.state.next" "$tmp/a4.state.next"
+{ snap OPEN a "$green"; snap OPEN a "$green" 1; } >"$tmp/a4.snaps"
+HANDLED=1 run a4
+check "a comment that came while Claude worked still wakes it" grep -q 'comments: 0 -> 1' "$tmp/a4.out"
 
 # results and a conflict already there when the first watch starts are events
 snap OPEN a "$testred" >"$tmp/p.snaps"
@@ -106,6 +123,17 @@ seed m "$(snap OPEN a "$green")"
 { snap OPEN a "$pend"; snap OPEN a "$green"; } >"$tmp/m.snaps"
 HOURS=0 run m; rc=$?
 check "a rerun that starts and ends green doesn't wake" [ $rc = 4 ]
+
+# a teammate's new head doesn't inherit the old head's results: when its checks
+# end the same, that is still an event
+seed w "$(snap OPEN a "$green")"
+snap OPEN b "$pend" >"$tmp/w.snaps"
+run w
+check "a new head wakes it" grep -q 'head: "a" -> "b"' "$tmp/w.out"
+check "its running checks start from nothing" grep -q 'checks: \["lint:SUCCESS","test:SUCCESS"\] -> \[\]' "$tmp/w.out"
+{ snap OPEN b "$pend"; snap OPEN b "$green"; } >"$tmp/w.snaps"
+HANDLED=1 run w
+check "the new head's results wake it, even the same as the old head's" grep -q 'checks: \[\] -> \["lint:SUCCESS","test:SUCCESS"\]' "$tmp/w.out"
 
 # a merged PR ends the watch with exit 3; no change before the deadline, exit 4
 { snap OPEN a "$pend"; snap MERGED a "$green"; } >"$tmp/f.snaps"
