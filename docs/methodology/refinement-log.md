@@ -2,6 +2,31 @@
 
 Newest first. Each entry records what prompted the change, the evidence, what changed, what was considered and rejected, and what the pass caught along the way.
 
+## 2026-12-05 — `land` watches the PR itself and merges, so the user types nothing after `/land`
+
+**Trigger.** The user asked, the same day as the rename below, for the `/steward` step to start "automatically in the workflow without manual intervention".
+
+**Evidence.** Claude can't start `/steward`. Its instructions to the model say "Never call it yourself: only a line that the user types starts it", and the 2.1.337 binary has no setting that changes this (`isStewardOffInSettings` only turns it off). Typing the command into the terminal for the user would work around a deliberate block, so it was not considered. The hand-off also cost the user three commands per PR (`/steward +coderabbitai`, `/steward stop`, `/land`), and the review of the rename found that the watch skips git hooks and pushes behavior fixes before Step 3b.
+
+**What changed.**
+- New `scripts/pr_watch.sh`. It polls the PR with `gh` every 2 minutes (`--interval`), with no model turn, and exits on an event: a failed check, all checks finished with results that differ from the handled ones, a change in the number of comments, reviews or inline comments from anyone but the `gh` account (land's own replies don't wake it), a new head, a conflict starting or ending, or a new review decision. A check that starts, or passes while others run, is not an event, which saves a turn per check. It keeps the last fingerprint in a state file outside the repo, so a new watch doesn't lose events that came while Claude worked. An event is written to `<state>.next` and becomes the state only when Claude restarts the watch with `--handled` or `--pushed`, so an event that a closed session left unhandled is reported again. After Claude's own push, `--pushed <full sha>` accepts that head and resets only its checks, keeping every other part of the state. With no state file, the PR as it is now is the baseline, but its checks start from nothing and it counts as mergeable, so results and a conflict that are already there wake the watch at once. Exit 3 is merged or closed, 4 is 7 days with no event (`--max-hours`), and a merged or closed PR's snapshot goes straight to the state file, 2 is `gh` failing 10 times in a row (either call), and 64 is bad arguments or no `jq`. Two changes are not events either: checks that start or still run with none failed, even after a finished baseline (a rerun), though on a new head the old head's results are dropped so the new results always wake it, and GitHub's `UNKNOWN` mergeability while it computes. `scripts/test_pr_watch.sh` tests it against a fake `gh`.
+- Step 6 starts the watch with the Bash tool's `run_in_background`, tells the user in one line, and ends the turn. On each event land fixes with its own gates: hooks on, Step 4 review before the push, Step 3b for behavior changes, one commit per pass. It merges through Step 7 when the gates pass, without asking, unless the project's policy asks the author to approve each merge. In a gated repo it starts the one CI run on its own new head (the mechanism Step 6 chose: `gh pr ready --undo` then `gh pr ready`, `gh workflow run`, or the merge queue). A conflict is resolved after `git fetch origin <base>`, so the merge sees the base that GitHub compares with.
+- Step 6 skips the watch when nothing is left to wait for: no CI and no required approval, or CI already green with every approval in.
+- What land does on each event: a failed check is read with `gh run view --log-failed` and fixed as in Step 3; a comment or review is checked against the diff and answered in its thread under Step 4's rules and round limit, and a redesign goes to the user; a conflict is merged; a teammate's push is fetched with `merge --ff-only` and goes through Step 4, and Step 3b for behavior; all green, or a new review decision, goes to Step 7. Exit 2 or 4 is reported and the run stops.
+- The watch uses `gh`, so Azure DevOps keeps the inline wait. The inline wait is now for Azure DevOps, or a user who asks for no background watch; a release and a short CI use the background watch.
+- Step 9 reports `watching` in the Merge column while the watch runs.
+- If the session closes, the watch stops, and `/land` resumes from the state file.
+- A release PR is watched, but its fixes go through their own PR into the release source.
+- `/steward` becomes an option the user can type in place of land's watch. Its limits (hooks skipped, behavior fixes pushed before Step 3b, no merge, no release PRs, no push-blocking hooks) are listed where it is offered, and Step 7's "Coming back from `/steward`" still applies, except that Step 6 starts no watch of its own for that PR. The built-in commands table and the description say the same. The hand-off line now says "when CI is green and every required approval is in" (issue #59).
+- Step 7 stops land's own watch before the merge, and skips the hook re-run and the extra review for its commits, which already had both.
+- A conflict is resolved by merging the base into the branch, not by a rebase, because a force-push rewrites the commits that review and verification covered.
+
+**Considered and rejected.**
+- *Keep `/steward` as the default and accept the three commands.* The user asked for none.
+- *Drive the terminal to type `/steward`.* It works around a block that Claude Code sets on purpose.
+- *A loop of `gh pr checks --watch` in the foreground.* It holds the turn, and it sees checks only, not comments or conflicts.
+- *Wake on every check change.* A suite of 10 checks would cost 10 model turns for one green result.
+
 ## 2026-12-05 — `ship` becomes `land`, and hands the post-push wait to the built-in `/steward`
 
 **Trigger.** Claude Code 2.1.330 added a built-in `/ship` and `/steward`, and reserved the skill names `ship`, `ship-local` and `steward`. From then on Claude Code did not load this repo's `skills/ship`, and typing `/ship` started the built-in.
