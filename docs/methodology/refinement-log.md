@@ -23,6 +23,8 @@ Newest first. Each entry records what prompted the change, the evidence, what ch
 - `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Then Step 6 falls back to the inline wait.
 - Step 6's "No CI" case goes to Step 7 "unless reviewers must still approve". Before, it went straight to the merge; now a PR that waits for a human approver can be handed to the watch.
 - Step 9 reports `handed to /steward` in the Merge column for a run that stopped at Step 6.
+- Land hands a PR to the watch once. Under the default policy no person approves, so a PR that comes back from the watch classifies as B, not B4. Step 4 then reviews only the new commits, and Step 6 goes on to Step 7 rather than handing off again.
+- A repo with a hook that must stop a push, such as a secret scan in `pre-push`, uses the inline wait. The watch skips hooks, and a check in Step 7 comes after the push.
 - A `SessionStart` hook added before the rename still names `skills/ship/scripts/pstack-pin.sh` and fails. Step 3b's pstack check offers to change `ship` to `land` in it, and the README's hook section tells users who set the hook up by hand to edit it.
 - The description gains the triggers `/land`, "land it", "land the PR" and "merge it", and a sentence saying that the built-in `/ship` and `/steward` are separate commands that only the user can type. Step 0's "Why this matters" note adds that `/land` can resume a PR after a `/steward` watch.
 - If a repo hook can't run in Step 7 (one that needs the commit while git makes it), Step 6 uses the inline wait instead of the watch.
