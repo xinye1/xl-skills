@@ -7,8 +7,8 @@
 #   pr_watch.sh <pr> --state-file <file> [--handled | --pushed SHA] [--interval SEC] [--max-hours H]
 #
 # A wake event is one of: a check fails; every check has finished and the set
-# of results differs; a new comment, review or inline review comment from
-# anyone but the gh user (land's own replies don't wake it); a new head commit;
+# of results differs; the number of comments, reviews or inline review
+# comments from anyone but the gh user changes (land's own replies don't wake it); a new head commit;
 # a merge conflict starts or ends; the review decision changes.
 # A check that starts, or passes while others still run, is not an event:
 # that saves a model turn per check. A failure wakes at once, and the rest of
@@ -17,7 +17,7 @@
 # The state file keeps the fingerprint of what Claude has handled. An event is
 # written to <file>.next, and becomes the state only when Claude starts the
 # watch again with --handled (it dealt with the event) or --pushed SHA (it
-# dealt with it and pushed SHA: the watch accepts that head, and its checks
+# dealt with it and pushed SHA, the full 40-character SHA: the watch accepts that head, and its checks
 # start from nothing). A watch started with neither, as after a closed
 # session, reports an unhandled event again at once. Events that come while
 # Claude works are not lost either: they differ from <file>.next too.
