@@ -17,7 +17,9 @@ Newest first. Each entry records what prompted the change, the evidence, what ch
 - Step 7 asks the user to type `/steward stop` before the merge when a watch is still on. The watch blocks merges, and a push from it could land between the last check and the merge.
 - The hand-off line has `+coderabbitai`, because the watch ignores the CodeRabbit app's comments by default. Land leaves the flag off in a repo with no CodeRabbit app.
 - On Azure DevOps, `/steward` can read checks and comments but can't reply, so land keeps the inline wait there.
-- The watch skips the repo's git hooks (its prompt says so). Step 7 runs the hooks' checks on the head before the merge, so land's "never skip hooks" Rule still holds for what merges.
+- The watch skips the repo's git hooks (its prompt says so). Step 7 runs the hooks' checks on the head before the merge, for each installed stage (`pre-commit run` runs only the `pre-commit` stage unless given `--hook-stage`), so land's "never skip hooks" Rule still holds for what merges.
+- A release PR (state R) is never handed to the watch. The watch commits fixes straight to the release source, and a fix there must go through its own PR. A release uses the inline wait.
+- In a pre-merge-gated repo the watch can't start a CI run on its own fix push, so the PR never turns green while it watches. Step 6 tells the user to come back to `/land` after the watch's first fix push, and Step 7 starts the run.
 - `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Then Step 6 falls back to the inline wait.
 - Step 6's "No CI" case goes to Step 7 "unless reviewers must still approve". Before, it went straight to the merge; now a PR that waits for a human approver can be handed to the watch.
 - Step 9 reports `handed to /steward` in the Merge column for a run that stopped at Step 6.
