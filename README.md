@@ -81,6 +81,8 @@ That writes the commit as the `ref` of the `cursor-plugins` marketplace in `~/.c
 }
 ```
 
+Before 2026-12-05 this skill was `ship`, and the hook named `~/.claude/skills/ship/scripts/pstack-pin.sh`. That path is gone, so an old hook fails and the update notices stop. Change `ship` to `land` in the hook's command.
+
 `pstack-pin.sh check` gives the same report on demand. xl-skills itself is not pinned: `~/.claude/skills` links to this checkout, so a merged change applies at once. pstack is required: `land` blocks without it. Where xl-skills uses it: `land`'s verification gate (`create-verification-skill`, and `benchmark-checklist` / `principle-explain-the-number` for claimed numbers), `land`'s optional `blast-radius` check, a decision log for multi-phase and unattended runs (`show-me-your-work`, through `handover` and `execute-phased-plan`), and `summarise-session` offering `correct` when a correction repeats. The rest (for example `/pstack:ketchup`, `/pstack:sharpen`) is there to type. [What overlaps what, and why](docs/reports/2026-11-17-pstack-overlap.md). pstack's skills can only be started by typing them (`/pstack:<name>`), so these skills read and follow the installed file instead. How and why: [docs/upstream.md](docs/upstream.md).
 
 ## To learn more

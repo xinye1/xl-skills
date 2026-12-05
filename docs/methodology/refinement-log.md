@@ -17,6 +17,7 @@ Newest first. Each entry records what prompted the change, the evidence, what ch
 - Step 7 asks the user to type `/steward stop` before the merge when a watch is still on. The watch blocks merges, and a push from it could land between the last check and the merge.
 - The hand-off line has `+coderabbitai`, because the watch ignores the CodeRabbit app's comments by default. Land leaves the flag off in a repo with no CodeRabbit app.
 - On Azure DevOps, `/steward` can read checks and comments but can't reply, so land keeps the inline wait there.
+- The watch skips the repo's git hooks (its prompt says so). Step 7 runs the hooks' checks on the head before the merge, so land's "never skip hooks" Rule still holds for what merges.
 - `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Then Step 6 falls back to the inline wait.
 - Step 6's "No CI" case goes to Step 7 "unless reviewers must still approve". Before, it went straight to the merge; now a PR that waits for a human approver can be handed to the watch.
 - Step 9 reports `handed to /steward` in the Merge column for a run that stopped at Step 6.
