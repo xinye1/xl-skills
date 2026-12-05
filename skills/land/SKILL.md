@@ -335,7 +335,7 @@ How CI gets triggered depends on the coupling from Step 4:
    - **A new head that you didn't push:** a teammate pushed. Fetch it (`git fetch origin <branch>`, then `git merge --ff-only origin/<branch>`), and send its code through Step 4, and through Step 3b when it changes behavior.
    - **Every check finished green, or the review decision changed:** go to Step 7. If changes were requested, handle them as state B2.
 
-   Land's own fixes keep every gate. Commit them with the hooks on, as one commit per pass. Send code changes through Step 4's review before the push, and behavior changes through Step 3b. Fixes to docs, tests or comments need neither. Refresh the PR body when the docs or a verdict change (Step 5).
+   Land's own fixes keep every gate. Commit them with the hooks on, as one commit per pass. Send every fix through Step 4's review before the push, and behavior changes through Step 3b too. Fixes to docs, tests or comments don't need Step 3b. Refresh the PR body when the docs or a verdict change (Step 5).
 4. **Start the watch again.** After your own push, use `--fresh`, so the watch doesn't wake on the head you just pushed. In a pre-merge-gated repo, also start the one CI run on the new head first (`gh pr ready --undo <pr>`, then `gh pr ready <pr>`), because a push to a ready PR fires nothing. With no push (a reply only, or a finding you declined), start it without `--fresh`, so events that came while you worked still wake it.
 5. **On exit 3**, a merged PR goes to Step 8, and a closed one is reported and left. **On exit 4 or 2**, report it to the user and stop. `/land` resumes later.
 
