@@ -12,14 +12,14 @@ were ported by hand. The user, 2026-11-17: "for future instances we should align
 updates on the skills on this level (applying all project), and the concord project one adapts
 changes as appropriate for the project." The first half still holds: a change that applies to every
 project is made here. The second half is now done without editing the skills: what is specific to
-Concord lives in the kit as a policy the skills read (`ship`'s "project shipping policy"), not as an
+Concord lives in the kit as a policy the skills read (`land`'s "project shipping policy"), not as an
 adapted copy.
 
 What that means for changes here:
 
 - The team runs whatever commit the kit pins, so a change here reaches them only with the next pin
   bump. A breaking change to how a skill is started or named needs a note for that bump.
-- Skills must not assume GitHub where a project may be on another host. `ship` detects the host and
+- Skills must not assume GitHub where a project may be on another host. `land` detects the host and
   has `references/azure-devops.md`; `review-focus` points to it.
 - Skills must not assume their own bare name: installed as a plugin they are `xl-skills:<name>`.
 
@@ -47,7 +47,7 @@ auto-update had already moved pstack to 0.15.44 without anyone seeing the change
   40-character SHA there; tested on 2026-11-19. After the `ref` changes, the marketplace has to be
   re-added from the new source (`claude plugin marketplace add cursor/plugins#<sha>`); until then
   Claude Code ignores it and pstack fails to load. `claude plugin update` then moves the plugin to it.
-- **`skills/ship/scripts/pstack-pin.sh`** holds those steps:
+- **`skills/land/scripts/pstack-pin.sh`** holds those steps:
   - `check` fetches cursor/plugins into a private clone under `~/.cache/xl-skills/pstack-pin/`. It
     reports the pstack commits since the pin, the skills changed, added or removed, which of those
     xl-skills uses, and whether `docs/harness/claude-code.md` (how a skill is started) changed.
@@ -56,9 +56,9 @@ auto-update had already moved pstack to 0.15.44 without anyone seeing the change
   - `bump [<sha>]` moves the pin and updates or installs the plugin.
   - `skip` silences one change until a newer one lands.
 
-  Tests: `skills/ship/scripts/test_pstack_pin.sh`, which uses a fake upstream and never touches the
+  Tests: `skills/land/scripts/test_pstack_pin.sh`, which uses a fake upstream and never touches the
   real settings.
-- **A bump is recorded here**, in "Pinned at" above and in the refinement log, through `ship`.
+- **A bump is recorded here**, in "Pinned at" above and in the refinement log, through `land`.
 - **xl-skills itself is not pinned.** `~/.claude/skills` links to this checkout, so a merged change
   applies at once, as the owner asked.
 
@@ -66,9 +66,9 @@ Skills here that use it:
 
 | Skill | Uses | How |
 |---|---|---|
-| `ship` (Step 3b) | `create-verification-skill` (and `maintain-verification-skill`) | The gate drives the change with the repo's `verify-<app>` skill. Verification is a standard step: if pstack isn't installed, or the repo has no verify skill, shipping blocks and asks to set it up. |
-| `ship` (Step 3b) | `benchmark-checklist`, `principle-explain-the-number` | A PR that claims a measured number has the verifier check it. |
-| `ship` (Step 4) | `blast-radius` | Offered, consent-gated, for a small diff touching something shared. |
+| `land` (Step 3b) | `create-verification-skill` (and `maintain-verification-skill`) | The gate drives the change with the repo's `verify-<app>` skill. Verification is a standard step: if pstack isn't installed, or the repo has no verify skill, shipping blocks and asks to set it up. |
+| `land` (Step 3b) | `benchmark-checklist`, `principle-explain-the-number` | A PR that claims a measured number has the verifier check it. |
+| `land` (Step 4) | `blast-radius` | Offered, consent-gated, for a small diff touching something shared. |
 | `summarise-session` | `correct` | Offered as a follow-up when the user corrected the same kind of mistake twice. |
 | `handover`, `execute-phased-plan`, `summarise-session` | `show-me-your-work` | One append-only decision log per multi-phase or unattended plan, at `~/.claude/decision-logs/<repo>/<plan-slug>.tsv`. It is audited at each phase end, and `summarise-session` reads it as evidence. |
 
@@ -92,14 +92,14 @@ section headings, and don't copy its text. It changes when the pin moves. The li
 in the table above, is repeated in `pstack-pin.sh` (`DEPENDED_ON`) so its report can flag them; keep
 both in step.
 
-### What `ship`'s gate takes from poteto (cited, not copied)
+### What `land`'s gate takes from poteto (cited, not copied)
 
 - From the `poteto-mode` Shipping playbook: "Only a verdict from an agent that did not write the
   code counts, because an author checks what it meant to build. Green CI and an approving bot review
   are not verdicts, because neither runs the change as a user would." Hence a fresh verifier subagent
   and the `PASS` / `PASS+NOTES` / `FAIL` verdict.
 - Also from Shipping: a verdict covers the code it ran on. Upstream compares `git patch-id`s across
-  a rebased stack. `ship` doesn't stack PRs, so it re-verifies when behavior-bearing code changed
+  a rebased stack. `land` doesn't stack PRs, so it re-verifies when behavior-bearing code changed
   after the verdict.
 
 The gate states its own verdict format and evidence location in the verifier's brief, so it doesn't

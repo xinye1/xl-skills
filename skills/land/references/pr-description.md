@@ -47,7 +47,7 @@ Copying them into the description alone doesn't count. A description is edited a
 
 ## The template
 
-Use these headings in this order. Agents rely on them. If the repo has `.github/pull_request_template.md`, keep these headings as they are and add the template's own headings after them, filled in, rather than dropping either. `ship` and `review-focus` look for these headings by name.
+Use these headings in this order. Agents rely on them. If the repo has `.github/pull_request_template.md`, keep these headings as they are and add the template's own headings after them, filled in, rather than dropping either. `land` and `review-focus` look for these headings by name.
 
 ```markdown
 ## Why

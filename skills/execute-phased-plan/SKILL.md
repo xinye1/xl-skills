@@ -45,7 +45,7 @@ Unless the user chose **Manual** mode in Step 0 (they drive, you assist inline �
 
 Two additions when running it from this skill:
 
-- Include the repo's dev-loop conventions from `CLAUDE.md` in every subagent prompt (conventional commits, branch off base, PR → base). Merging and cleanup at phase end belong to the `ship` skill.
+- Include the repo's dev-loop conventions from `CLAUDE.md` in every subagent prompt (conventional commits, branch off base, PR → base). Merging and cleanup at phase end belong to the `land` skill.
 - A multi-phase plan keeps one decision log across its phases. Its path is set at the first handover (`handover` Step 1), and its rows are appended as the execution model says. A run the user won't watch also gets the end-of-run review from `show-me-your-work`: a fresh subagent reads the log and this chat's transcript, and flags what the user should look at. It runs on a different Claude tier from the orchestrator's, since Claude Code has no other vendor's model. Its findings go to the user under "Attention".
 - While executing, keep three things close to hand:
   - **Exit criteria** for this phase from the plan (tests passing, PR merged, UAT green, whatever the plan states).
@@ -54,7 +54,7 @@ Two additions when running it from this skill:
 
 ## Step 3: Close the phase via `handover`
 
-Once the execution model's overall validation is green, on a structurally heavy phase offer `nuclear-code-review` (consent-gated) before `ship` opens the merge gate — see `ship`'s own Step 4 for the same offer. Then run `ship` (merge the PR, clean up local state), then invoke the `handover` skill and let it run in full — it verifies the phase's exit criteria itself (its Step 2), writes the phase memory entry, and emits the next handover prompt. If its verification finds a red criterion, **stay in this chat and fix it** — never label a red phase complete; that lie corrupts the next chat.
+Once the execution model's overall validation is green, on a structurally heavy phase offer `nuclear-code-review` (consent-gated) before `land` opens the merge gate — see `land`'s own Step 4 for the same offer. Then run `land` (merge the PR, clean up local state), then invoke the `handover` skill and let it run in full — it verifies the phase's exit criteria itself (its Step 2), writes the phase memory entry, and emits the next handover prompt. If its verification finds a red criterion, **stay in this chat and fix it** — never label a red phase complete; that lie corrupts the next chat.
 
 **First handover only (from Step 1):** there is no verification evidence or deviations yet — mark those sections "N/A — phase not started".
 
@@ -66,8 +66,8 @@ Subsequent handovers are produced the same way by each executing chat. `handover
 |---|---|
 | `superpowers:writing-plans` | Produces the phased plan that this skill then executes. If the plan isn't phased, suggest re-planning with phases before invoking this skill. |
 | `handover` | Owns everything at the phase boundary: exit-criteria verification, phase memory, the handover prompt and its anti-patterns. Its execution-model references (`execution-model.md`, or `execution-model-goal-directed.md` on an opus or fable chat) are also Step 2's orchestration model. |
-| `ship` | The last activity of every phase — merge the PR and clean up local state before `handover` closes the phase. |
-| `nuclear-code-review` | Optional gate for structurally heavy phases: offer it (consent-gated) before `ship` merges, so accepted restructurings land inside the phase instead of leaking into the next one. |
+| `land` | The last activity of every phase — merge the PR and clean up local state before `handover` closes the phase. |
+| `nuclear-code-review` | Optional gate for structurally heavy phases: offer it (consent-gated) before `land` merges, so accepted restructurings land inside the phase instead of leaking into the next one. |
 
 ## When NOT to use this skill
 

@@ -42,7 +42,7 @@ This mirrors the data-honesty discipline the rest of the work runs on: the summa
 The reflective pass naturally turns up things that *should* outlive the chat: a bug worth filing, a gotcha worth saving to memory, a plan worth amending, a stale handover worth fixing. **Surface these as candidates and let the user choose** — do not silently file issues, write memories, or mutate plans as a side effect of summarising. The user may know the bug is already tracked, want different wording, or want to skip it.
 
 **Skill edits are a candidate kind of their own.** A lesson becomes an edit to the skill that should have prevented it only if it passes all three filters: it will still hold in six months, it would change what a future agent does, and the skill doesn't already say it clearly (read the skill first). These filters come from pstack's `reflect`. Drop one-offs and details that drift, such as SHAs, versions and counts. A skill that should have fired but didn't gets its description tuned, not its body. Route each edit by who owns the skill:
-- an xl-skills skill: an edit on a branch in that repo, shipped with `ship`, never in the main checkout;
+- an xl-skills skill: an edit on a branch in that repo, shipped with `land`, never in the main checkout;
 - a plugin's skill (pstack, superpowers, or another): never edited locally, because it updates from its source; name it as a possible upstream issue instead;
 - a rule a lint, test or script could enforce: not prose at all, but the `correct` route below.
 

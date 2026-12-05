@@ -149,7 +149,7 @@ One re-review round after structural revision, maximum — same log protocol as 
 
 | Skill | Role |
 |---|---|
-| `ship` | Primary upstream — the gate point. Offer this (consent-gated) before the merge gate opens on structurally heavy diffs; findings resolve before merge. |
+| `land` | Primary upstream — the gate point. Offer this (consent-gated) before the merge gate opens on structurally heavy diffs; findings resolve before merge. |
 | `execute-phased-plan` | Secondary upstream — gate a phase's implementation at the phase boundary, before the handover declares it done. |
 | `adversarial-review` | The plan-side mirror: same cold-dispatch machinery, same triage discipline. Plans gate before execution; this gates before merge. |
 | `/code-review`, `coderabbit` | Orthogonal correctness surfaces — run alongside, never replaced by this. |

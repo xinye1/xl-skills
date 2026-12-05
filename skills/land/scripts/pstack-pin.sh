@@ -16,7 +16,7 @@
 # ~/.claude/settings.json. Claude Code checks the marketplace out at that commit, so
 # pstack changes only when this script bumps it, after the owner has seen what's new.
 # docs/upstream.md in xl-skills records the pinned commit; a bump is recorded there
-# through `ship`.
+# through `land`.
 set -u
 
 SETTINGS=${PSTACK_PIN_SETTINGS:-$HOME/.claude/settings.json}
@@ -37,7 +37,7 @@ SHIPPED=harness/pstack/claude-code
 # "What uses it" table in docs/upstream.md.
 DEPENDED_ON=(create-verification-skill maintain-verification-skill correct
 	show-me-your-work benchmark-checklist principle-explain-the-number blast-radius)
-SELF="bash ~/.claude/skills/ship/scripts/pstack-pin.sh"
+SELF="bash ~/.claude/skills/land/scripts/pstack-pin.sh"
 
 die() { echo "pstack-pin: $*" >&2; exit 1; }
 
@@ -204,7 +204,7 @@ ctx = ("A newer pstack is available upstream; the pin has not moved.\n\n" + body
        " (from the list above, and the changed skills that xl-skills uses, read from the compare link"
        " if needed) and ask whether to move the pin to " + head[:7] + "."
        " On yes: run `" + self_ + " bump " + head + "`, tell them to restart Claude Code, then record"
-       " the new pin in xl-skills docs/upstream.md and the refinement log through `ship`."
+       " the new pin in xl-skills docs/upstream.md and the refinement log through `land`."
        " On no: run `" + self_ + " skip " + latest + "`. Not now: do nothing; it is raised again tomorrow.")
 first = body.splitlines()[0]
 print(json.dumps({"systemMessage": "pstack update available. " + first + " Claude will ask whether to move the pin.",
@@ -295,7 +295,7 @@ cmd_bump() {
 	fi
 	rm -f "$STATE/skipped"
 	echo "pstack pin: ${old:0:7} (v$(version_at "${old:-$target}")) -> ${target:0:7} (v$(version_at "$target")). Restart Claude Code to load it."
-	echo "Record it: docs/upstream.md in xl-skills, \"Pinned at\", through ship."
+	echo "Record it: docs/upstream.md in xl-skills, \"Pinned at\", through land."
 }
 
 cmd_skip() {

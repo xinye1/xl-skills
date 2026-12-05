@@ -2,6 +2,42 @@
 
 Newest first. Each entry records what prompted the change, the evidence, what changed, what was considered and rejected, and what the pass caught along the way.
 
+## 2026-12-05 — `ship` becomes `land`, and hands the post-push wait to the built-in `/steward`
+
+**Trigger.** Claude Code 2.1.330 added a built-in `/ship` and `/steward`, and reserved the skill names `ship`, `ship-local` and `steward`. From then on Claude Code did not load this repo's `skills/ship`, and typing `/ship` started the built-in.
+
+**Evidence.** The official docs (`code.claude.com/docs/en/ship-command.md`, `ship-command-troubleshooting.md`, `skills.md`) and the prompt text in the 2.1.337 binary. The built-in `/ship` commits, pushes and opens a PR on GitHub only, reviews with one `/code-review` at `high` effort, and then starts `/steward`. `/steward` is a local watch of up to 7 days. Claude Code checks the remote every 2 minutes with no model turn, and wakes Claude only for a red or green check, a conflict, a comment or another person's push. It fixes those under strict limits, never merges, and reads `.claude/skills/steward/SKILL.md` as repo instructions. Only the user can start either command.
+
+**What changed.**
+
+- `skills/ship` → `skills/land`. Every live reference changed with it: the other skills, `README.md`, `docs/upstream.md` and `pstack-pin.sh`. The dated entries in this log, the reports and the INDEX keep `ship`, because they record history. The policy names (`ship-policy`, `docs/ship-policy.md`) keep `ship`, so existing project policies still apply.
+- Step 6 opens the merge gate as before, then tells the user to type `/steward +coderabbitai`, and later `/steward stop` and `/land` to merge. The inline `gh pr checks --watch` loop stays for Azure DevOps, a short CI, or a user who wants no watch.
+- Step 7 starts with what changes after a watch. The watch's code commits go back through review, and through verification when they change behavior. In a pre-merge-gated repo, checks from before the watch's pushes don't count, so the gate opens again for one run on the head.
+- New `references/steward.md`: an instruction file for the watch that carries land's review rules (check before acting, no performative agreement, three rounds, one push per pass), and that names behavior-bearing commits for `/land` to check again. Step 6 offers to add it to a repo as its own commit, best before Step 5's push so that review covers it, and never adds it unasked, because the watch's limits forbid it to edit `.claude/` and the file changes how the watch acts.
+- Step 7 asks the user to type `/steward stop` before the merge when a watch is still on. The watch blocks merges, and a push from it could land between the last check and the merge.
+- The hand-off line has `+coderabbitai`, because the watch ignores the CodeRabbit app's comments by default. Land leaves the flag off in a repo with no CodeRabbit app.
+- On Azure DevOps, `/steward` can read checks and comments but can't reply, so land keeps the inline wait there.
+- The watch skips the repo's git hooks (its prompt says so). Step 7 runs the hooks' checks on the head before the merge, for each installed stage (`pre-commit run` runs only the `pre-commit` stage unless given `--hook-stage`), so land's "never skip hooks" Rule still holds for what merges.
+- A release PR (state R) is never handed to the watch. The watch commits fixes straight to the release source, and a fix there must go through its own PR. A release uses the inline wait.
+- In a pre-merge-gated repo the watch can't start a CI run on its own fix push, so the PR never turns green while it watches. Step 6 tells the user to come back to `/land` after the watch's first fix push, and Step 7 starts the run.
+- `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Then Step 6 falls back to the inline wait.
+- Step 6's "No CI" case goes to Step 7 "unless reviewers must still approve". Before, it went straight to the merge; now a PR that waits for a human approver can be handed to the watch.
+- Step 9 reports `handed to /steward` in the Merge column for a run that stopped at Step 6.
+- Land hands a PR to the watch once. Under the default policy no person approves, so a PR that comes back from the watch classifies as B, not B4. Step 4 then reviews only the new commits, and Step 6 goes on to Step 7 rather than handing off again.
+- A repo with a hook that must stop a push, such as a secret scan in `pre-push`, uses the inline wait. The watch skips hooks, and a check in Step 7 comes after the push.
+- A `SessionStart` hook added before the rename still names `skills/ship/scripts/pstack-pin.sh` and fails. Step 3b's pstack check offers to change `ship` to `land` in it, and the README's hook section tells users who set the hook up by hand to edit it.
+- The description gains the triggers `/land`, "land it", "land the PR" and "merge it", and a sentence saying that the built-in `/ship` and `/steward` are separate commands that only the user can type. Step 0's "Why this matters" note adds that `/land` can resume a PR after a `/steward` watch.
+- If a repo hook can't run in Step 7 (one that needs the commit while git makes it), Step 6 uses the inline wait instead of the watch.
+- Step 7 says how to run CI again on a ready PR: `gh pr ready --undo` then `gh pr ready`, or `gh workflow run`, or the merge queue. `gh pr ready` alone does nothing on a PR that is already ready.
+- `references/steward.md` tells the watch to run the project's fast checks (tests and lint) before each push, so that a fix doesn't spend a CI run to find a failure that a local check finds.
+- A new table, "Claude Code's built-in commands", says how land relates to `/steward`, `/ship` and `/code-review`. A user who types `/ship` skips land's gates. If they then run `/land`, Step 0 resumes the PR, and Step 7 holds the merge until the gates are met.
+
+**Considered and rejected.**
+
+- *Keep the name `ship` and set `CLAUDE_CODE_DISABLE_SHIP=1`.* This takes the fewest changes, but the variable also turns off `/steward`. The unattended, event-driven watch is the one stage land did not have.
+- *Change to the built-in only.* That loses the independent reviewer (the built-in reviewer is a same-model `/code-review`, which Step 4 calls a degraded gate), the verification gate, the docs gate, the project policy, Azure DevOps PRs and the merge.
+- *Run land's CodeRabbit CLI review inside the watch.* The watch's limits refuse other skills and most commands, so review stays before the push and again at Step 7.
+
 ## 2026-11-21 — `ship` works on Azure DevOps and reads a project's shipping policy
 
 **Trigger.** The Concord delivery kit stopped copying these skills and now installs this repository as a plugin at a pinned commit (delivery-guardrail D15). Its own `ship` stayed, because this one couldn't be used there. The owner, 2026-11-21: "use the original ship skill from xl-skills like any other skills from that source, resolve any issues there may be". Asked how, between teaching this skill, an overlay in the kit, or keeping the kit's own, the owner chose "Teach xl-skills ship (Recommended)": "A PR in xl-skills: ship detects the host (GitHub or Azure DevOps) with an Azure DevOps commands reference, and reads a project's shipping policy when one exists. The kit then deletes guardrail:ship, keeps only a short Concord policy" (delivery-guardrail D16).

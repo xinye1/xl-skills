@@ -34,7 +34,7 @@ Before drafting, lock down these five things — ask the user in one message if 
 2. **Current phase number + title** and whether it's complete or in-progress.
 3. **What's been done since the last handover** — tasks completed, PRs merged, tests run. If the user lost track, check `git log` on the current branch and `gh pr list --state merged --limit 5` rather than making them recite it.
 4. **Branch + base branch** the next chat should work on (usually the plan says, but confirm).
-5. **Decision log**, for a multi-phase plan or a run the user won't watch (they're away, or it runs overnight): one append-only log per plan, at `~/.claude/decision-logs/<repo>/<plan-slug>.tsv`. It lives outside the repo, so removing a worktree doesn't delete it, and outside `/tmp`, which is RAM-backed on WSL. The format is pstack's `show-me-your-work`. Create the log on the plan's first handover, then carry the same path forward. pstack should be installed (`ship` asks to install it). If it isn't, the execution models give the columns to use without it. The handover names the log rather than restating every decision in it. For short single-phase work, write "none".
+5. **Decision log**, for a multi-phase plan or a run the user won't watch (they're away, or it runs overnight): one append-only log per plan, at `~/.claude/decision-logs/<repo>/<plan-slug>.tsv`. It lives outside the repo, so removing a worktree doesn't delete it, and outside `/tmp`, which is RAM-backed on WSL. The format is pstack's `show-me-your-work`. Create the log on the plan's first handover, then carry the same path forward. pstack should be installed (`land` asks to install it). If it isn't, the execution models give the columns to use without it. The handover names the log rather than restating every decision in it. For short single-phase work, write "none".
 
 If the user triggered this skill casually ("handover please"), these don't all need explicit answers — pull what you can from the transcript and git state, and only ask about gaps.
 
@@ -184,7 +184,7 @@ Phase-specific plan (if one exists): `<path>`
 - Branch off `<base>`: `git checkout <base> && git pull && git checkout -b <type>/<short-name>` (or continue on `<existing-branch>` for mid-phase).
 - Conventional commits only (`feat(<scope>): ...`, `fix(<scope>): ...`).
 - <Only if other sessions may share this checkout — a live, deployed checkout such as stowed dotfiles, or parallel phases in one repo:> Work in a worktree (`git worktree add`), and switch the shared checkout only for a live smoke test, rebasing first. Other sessions run `git checkout main && git pull` in it without warning, so a "keep `<branch>` checked out" instruction won't hold.
-- After the last subagent has reported back **AND** you (the orchestrator) have run the overall validation suite green (step 4 of the execution model): use the `ship` skill to push, review, merge, clean up. Do not ship on the strength of task-level test reports alone — the overall validation gate must pass first, otherwise integration bugs ship with the PR.
+- After the last subagent has reported back **AND** you (the orchestrator) have run the overall validation suite green (step 4 of the execution model): use the `land` skill to push, review, merge, clean up. Do not ship on the strength of task-level test reports alone — the overall validation gate must pass first, otherwise integration bugs ship with the PR.
 
 ## Key guardrails (from `CLAUDE.md` — enforce in reviews)
 
@@ -374,7 +374,7 @@ Then stop. Do not print the handover body, and do not offer to start the next ph
 | `superpowers:executing-plans` | Referenced inside the handover prompt — each subagent spawned by the next chat follows this skill to execute its individual task. |
 | `superpowers:subagent-driven-development` | Background pattern for the orchestration model embedded *inside* the emitted handover prompt — the receiving chat uses that pattern to dispatch per-task subagents. |
 | `superpowers:verification-before-completion` | Enforced at Step 2 — no end-of-phase handover without fresh verification evidence. |
-| `ship` | Usually the last activity of the phase being handed off — push, review, merge, clean up — before the handover fires. |
+| `land` | Usually the last activity of the phase being handed off — push, review, merge, clean up — before the handover fires. |
 
 ## When NOT to use this skill
 
