@@ -1,11 +1,13 @@
 ---
-name: ship
-description: Use when the user says "ship it", "ship the code", "ship the changes", "let's ship", "open a PR", "release to main", or asks to push, PR, or merge current work, on GitHub or Azure DevOps — and when resuming any stage of that journey, committed-not-pushed, PR awaiting review, changes requested, approved-and-ready, or post-merge cleanup. Prefer over ad-hoc git, gh or az commands for anything on the branch→PR→merge→cleanup path; merge-side counterpart to the superpowers dev-loop skills. Not for resolving stray untracked files — that's git-triage.
+name: land
+description: Use when the user types /land, says "land it", "land the PR", "ship it", "ship the code", "ship the changes", "let's ship", "open a PR", "merge it", "release to main", or asks to push, PR, or merge current work, on GitHub or Azure DevOps — and when resuming any stage of that journey, committed-not-pushed, PR awaiting review, changes requested, approved-and-ready, or post-merge cleanup. Prefer over ad-hoc git, gh or az commands for anything on the branch→PR→merge→cleanup path; merge-side counterpart to the superpowers dev-loop skills. Not for resolving stray untracked files — that's git-triage. Claude Code's built-in /ship and /steward are separate commands only the user can type; land hands the post-push watch to /steward.
 ---
 
-# Ship — end-to-end code shipping
+# Land — end-to-end code shipping
 
-This skill owns the full path from local changes to merged PRs to clean local state. It hands off cleanly to and from the superpowers dev-loop skills (`using-git-worktrees`, `finishing-a-development-branch`, `requesting-code-review`, `receiving-code-review`, `verification-before-completion`) rather than duplicating or contradicting them.
+This skill owns the full path from local changes to merged PRs to clean local state.
+
+**Land and Claude Code's built-in `/ship` and `/steward`.** Claude Code reserves the names `ship`, `ship-local` and `steward`, so this skill was renamed from `ship` to `land`. The built-in `/ship` runs one same-model `/code-review` and has none of the gates below. Land keeps the gates before the push (independent review, verification, the docs the reviewer approves, the project's policy) and the merge and cleanup after it. For the time between, when CI runs and reviewers comment, land hands the PR to the built-in `/steward` watch (Step 6). `/steward` watches the PR for up to 7 days, wakes only when something changes, fixes red checks, conflicts and comments, and never merges. Only the user can start it: Claude can't call `/ship` or `/steward`, so land tells the user what to type. It hands off cleanly to and from the superpowers dev-loop skills (`using-git-worktrees`, `finishing-a-development-branch`, `requesting-code-review`, `receiving-code-review`, `verification-before-completion`) rather than duplicating or contradicting them.
 
 The workflow is designed so that *any* starting state — uncommitted work, already-pushed PRs, a mix, or nothing to do — lands on the right entry point without the user having to specify.
 
@@ -19,7 +21,7 @@ Two facts about the repository decide how the steps below are carried out. Settl
 - `dev.azure.com`, `ssh.dev.azure.com` or `*.visualstudio.com`: Azure DevOps. Read `references/azure-devops.md` (in this skill's folder) now. The steps and gates stay the same; it gives each step's `az` commands and what the host does differently (a 4,000-character description, comment threads instead of reviews, votes that aren't tied to a commit, policies instead of workflow files).
 - Anything else: say which host it is and ask the user how PRs are opened and merged there. Don't guess commands.
 
-**The project's shipping policy.** A team can have its own rules for shipping: who approves, which reviewers gate a push, how a release reaches `main`, whether a gate may ever be skipped, how work is tracked. Look for them in this order and use the first found:
+**The project's shipping policy.** A team can have its own rules for shipping: who approves, which reviewers gate a push, how a release reaches `main`, whether a gate may ever be skipped, how work is tracked. Look for them in this order and use the first found. The names keep the word `ship` (`ship-policy`, `docs/ship-policy.md`), so policies written before the rename still apply:
 
 1. a skill named `ship-policy` supplied by a plugin (it shows in the skill list as `<plugin>:ship-policy`) that applies to this repository (below);
 2. `docs/ship-policy.md` in the repository;
@@ -95,7 +97,7 @@ Classify and announce the detected state in one line (e.g. "Resuming at merge fo
 - **Empty `statusCheckRollup`** for B4: a repo with no CI configured returns an empty array; treat empty-checks as green (the equivalent of "nothing to fail"). If the repo *should* have CI but the array is empty, that's a config bug — flag rather than merging blind.
 - **Draft PRs + pre-merge-gated CI:** an open *draft* hasn't run the gated CI yet, so empty `statusCheckRollup` on a draft is **not** B4-green — never merge it blind. A null-review draft classifies as **B** and resumes correctly at review → gate (Steps 4 → 6). CI coupling itself (push-triggered vs pre-merge-gated) is determined in Step 4 and decides whether review runs before or after the push.
 
-Why this matters: superpowers' `finishing-a-development-branch` (Option 2) ends after `gh pr create` — its job is done. Ship takes over from there. The granular detection is what lets the two flows compose without friction and lets the user invoke ship at any point in the journey.
+Why this matters: superpowers' `finishing-a-development-branch` (Option 2) ends after `gh pr create` — its job is done. Land takes over from there. The granular detection is what lets the two flows compose without friction and lets the user invoke land at any point in the journey, including after a `/steward` watch.
 
 ## Step 1: Identify logical change groups (State A or C)
 
@@ -206,7 +208,7 @@ A teammate approves the PR. They decide from the description, not by reading all
 
 ## Step 4: Independent code review
 
-Review is **mandatory before every merge** — ship never merges code that hasn't been independently reviewed. What changes is only *when* review runs relative to the push, and that's set by one repo fact: **does CI run on push, or only at a merge gate?** Determine it once, from the workflow triggers:
+Review is **mandatory before every merge** — land never merges code that hasn't been independently reviewed. What changes is only *when* review runs relative to the push, and that's set by one repo fact: **does CI run on push, or only at a merge gate?** Determine it once, from the workflow triggers:
 
 ```bash
 grep -REn 'on:|push:|pull_request:|types:|synchronize|ready_for_review|merge_group|workflow_dispatch' .github/workflows/ 2>/dev/null || echo "no workflows — no CI"
@@ -305,16 +307,27 @@ A repo's `.github/pull_request_template.md` isn't applied with `--body-file`; th
 
 Stash the PR number for Steps 6–8.
 
-## Step 6: Open the merge gate + wait for CI
+## Step 6: Open the merge gate, then hand the PR to /steward
 
 How CI gets triggered depends on the coupling from Step 4:
 
-- **Push-coupled:** the Step 5 push already triggered CI — just watch it.
+- **Push-coupled:** the Step 5 push already triggered CI.
 - **Pre-merge-gated:** the gate is what fires the single run. **Invariant for *when* to open it:** only after local tests (Step 3) and review (Step 4) pass *and* you intend to merge — never before review (that wastes the run). The exact moment is a judgement call, not a fixed ritual. Mechanism options:
   - `gh pr ready <pr>` (draft → ready) — cheapest, keeps the PR's path-filter, but *overloads* GitHub's "ready for review" as the CI trigger (fine when no human is waiting on the draft→ready signal).
   - `gh workflow run <ci.yml> --ref <branch>` (`workflow_dispatch`) — keeps "ready for review" as a human signal, but runs the full suite (no PR diff base → no path-filter, more minutes).
   - enqueue to the merge queue if the repo gates on `merge_group`.
-- **No CI:** `statusCheckRollup` is empty — nothing to wait for; go to Step 7.
+- **No CI:** `statusCheckRollup` is empty — nothing to wait for; go to Step 7 unless reviewers must still approve.
+
+**Then hand the wait to `/steward` (GitHub).** CI, the CodeRabbit app and human reviewers can take hours or days. Land doesn't sit in the session for that. Tell the user, and end the turn:
+
+> PR #<n> is open, reviewed and verified. To have Claude watch it for CI failures, conflicts and review comments, type `/steward +coderabbitai`. When it is green and approved, type `/steward stop`, then `/land` to merge.
+
+- `+coderabbitai` makes the watch read the CodeRabbit app's comments, which it ignores by default. Leave it off when the repo has no CodeRabbit app.
+- The watch reads `.claude/skills/steward/SKILL.md` as its instructions, so it fixes findings the way land would. If the repo has none, offer to add it from `references/steward.md` (in this skill's folder) as its own commit on this branch, before the push. Never add it unasked.
+- Each fix the watch pushes changes the head. In a push-coupled repo each push is one CI run. In a pre-merge-gated repo a push to a ready PR fires nothing, so the checks GitHub shows belong to an older commit. Step 7 handles both.
+- `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. If it can't run, use the inline wait below.
+
+**Inline wait (Azure DevOps, a short CI, or when the user asks for no watch).** On Azure DevOps `/steward` can read checks and comments but can't reply, so watch there as `references/azure-devops.md` says.
 
 ```bash
 gh pr ready <pr>          # gated CI: draft → ready triggers the one run (or: gh workflow run / enqueue)
@@ -324,6 +337,8 @@ gh pr checks <pr> --watch
 On failure: inspect logs (`gh run view --log-failed` for the failing run), fix the root cause, then re-trigger exactly one run — push-coupled: push (reruns automatically); gated: flip back to draft (`gh pr ready --undo <pr>`), fix, mark ready again. Don't merge with red CI.
 
 ## Step 7: Merge
+
+**Coming back from `/steward`.** Step 0 classifies the PR again (usually B4). If a watch is still on, ask the user to type `/steward stop` first: the watch blocks merges, and its next push could land between the check and the merge. Read what the watch pushed (`git log <last-reviewed-sha>..origin/<branch>`). Commits that change code go back through Step 4's review, and through Step 3b when they change behavior. Then make sure CI ran on the head itself: in a pre-merge-gated repo, checks from before the watch's pushes don't count, and an empty `statusCheckRollup` on a moved head is not green. Open the gate again (Step 6) for one run on the head.
 
 When review is done (Step 4): `APPROVE`, or stopped under Step 4's limit with no normal-use defect open and each declined finding listed in `## Review`, **and** all CI checks are green **and** the PR carries a Step 3b verdict of `PASS` or `PASS+NOTES` that covers its head (or a reasoned `not applicable`, or `skipped at the user's instruction`) **and** a docs ↔ code verdict of `COVERED` (with every difference listed) from a check run right before merging, on the PR as it is now (or `not run (trivial: …)`, or `skipped at the user's instruction`). A PR resumed from Step 0 (States A2, B to B4) with no verdict in its body, or one older than a behavior-bearing change, goes through Step 3b first. Then:
 
@@ -371,18 +386,20 @@ Report a one-table summary of everything shipped this invocation:
 |---|---|---|---|---|---|---|---|
 | fix/foo | #42 | PASS | COVERED | ✓ | APPROVE | merged | branch+worktree removed |
 
+A run that stopped at Step 6 reports `handed to /steward` in the Merge column, and tells the user the two lines to type.
+
 ## Rules
 
 - Never push to `main` directly. Never force-push to `main`.
 - `dev` (or the default base) accepts direct commits only for genuine hotfixes where the PR-review loop is inappropriate — rare.
 - Never skip hooks (`--no-verify`), bypass signing, or amend after a hook failure.
 - Always `git add` specific files, never `-A` / `-.` — those grab files that belong to the next group.
-- CD to production happens when the base branch merges into `main` via a separate PR — that's a different ship invocation. A project whose releases have their own rules (who reviews, tags, reverts) states them in its shipping policy; follow that for a release or a revert, never Steps 4–7 as written. Under the default policy a release is that separate run through the same steps (Step 0, "A release (state R)"), with `main` as the base and the release source as the head, and two differences, so the source is never deleted: Step 7 merges without `--delete-branch`, and Step 8 doesn't run.
+- CD to production happens when the base branch merges into `main` via a separate PR — that's a different land run. A project whose releases have their own rules (who reviews, tags, reverts) states them in its shipping policy; follow that for a release or a revert, never Steps 4–7 as written. Under the default policy a release is that separate run through the same steps (Step 0, "A release (state R)"), with `main` as the base and the release source as the head, and two differences, so the source is never deleted: Step 7 merges without `--delete-branch`, and Step 8 doesn't run.
 - A fix found during a release (state R) goes through its own PR into the release's source branch, never a direct commit to the source branch, hotfix or not. The release run then resumes from the updated source: fetch it and pull the checked-out `<source>` again, so the release PR's diff, review, verification and checks cover the new head.
 
 ## Integration with superpowers skills
 
-| Superpowers skill | How ship interacts |
+| Superpowers skill | How land interacts |
 |---|---|
 | `using-git-worktrees` | Step 2 detects and reuses the worktree's branch; Step 8 removes the worktree after merge. |
 | `finishing-a-development-branch` | Steps 7 + 8 inline that skill's Option 1 cleanup. State A covers the "push + create PR" path (Option 2). State B is the explicit resume-point when that skill has already completed Option 2 and handed off. |
@@ -390,7 +407,15 @@ Report a one-table summary of everything shipped this invocation:
 | `receiving-code-review` | Applied in Step 4 when consuming the reviewer's verdict: verify before implementing, push back with reasoning, no performative language. |
 | `verification-before-completion` | Step 3 (local tests + lint before push), Step 3b (a fresh verifier drives the change in the real app, with the repo's `verify-<app>` skill, generated by pstack's `create-verification-skill`, when it has one), Step 6 (CI green before merge), Step 8 (safe-delete refusal treated as a real signal, not friction). |
 
-These skills are complementary, not redundant: superpowers covers the local dev loop and the "implementation complete, what next" decision point; ship covers everything downstream of that — the remote PR lifecycle and the loop-closing local cleanup.
+These skills are complementary, not redundant: superpowers covers the local dev loop and the "implementation complete, what next" decision point; land covers everything downstream of that — the remote PR lifecycle and the loop-closing local cleanup.
+
+Claude Code's built-in commands:
+
+| Command | How land interacts |
+|---|---|
+| `/steward` | Step 6 hands it the wait after the push: CI, conflicts and comments, for up to 7 days. Land comes back at Step 7 to merge. `references/steward.md` is the repo instruction file that makes it fix findings land's way. |
+| `/ship` | Not used. It reviews with one same-model `/code-review` and has no verification, docs or policy gate. A user who types it instead of `/land` skips those gates; if they then run `/land`, Step 0 resumes the PR and Step 7 holds the merge until the gates are met. |
+| `/code-review` | Not land's reviewer: the CodeRabbit CLI is (Step 4). `/code-review` is a same-model Claude reviewer, so it is the degraded fallback at most. |
 
 The PR description (Steps 3c and 5) draws on, and is read through, these xl-skills skills:
 

@@ -1,16 +1,16 @@
 # Shipping policy: the default
 
-`ship` uses this policy when the project has none of its own (SKILL.md, "Before Step 0"). It states
+`land` uses this policy when the project has none of its own (SKILL.md, "Before Step 0"). It states
 the defaults the skill's steps already apply, so it adds no rule and makes nothing stricter. Unlike a
 project's policy, it can be directed otherwise from inside a session, wherever SKILL.md itself
-allows that (the "skipped at the user's instruction" paths). Step numbers refer to `ship`'s SKILL.md.
+allows that (the "skipped at the user's instruction" paths). Step numbers refer to `land`'s SKILL.md.
 
 It is also the template for a project's own policy. Copy it to `docs/ship-policy.md`, a "Shipping
 policy" section in `CLAUDE.md`, or a plugin's `ship-policy` skill, and change what differs. What a
 project's policy leaves out falls back to the skill. A plugin's `ship-policy` skill must start its
 body with a line saying which repositories it governs, such as
 `Applies to: dev.azure.com/<org>/<project>` or `Applies to: github.com/<owner>/<repo>`: a plugin
-installed for the user is listed in every repository on the machine, and `ship` skips a plugin's
+installed for the user is listed in every repository on the machine, and `land` skips a plugin's
 policy without a matching line (SKILL.md, "Before Step 0"). `docs/ship-policy.md` and `CLAUDE.md`
 need no such line, because they live in the repository.
 
@@ -43,8 +43,8 @@ need no such line, because they live in the repository.
 
 ## How a release reaches `main`
 - Never push to `main` directly or force-push it (Rules).
-- A release is its own PR from the base branch into `main`, a separate `ship` run through the same steps, started by asking for one (Step 0, state R; Rules).
-- Its source is the branch the user names, else the base branch. When the base branch is `main`, `ship` asks which branch to release.
+- A release is its own PR from the base branch into `main`, a separate `land` run through the same steps, started by asking for one (Step 0, state R; Rules).
+- Its source is the branch the user names, else the base branch. When the base branch is `main`, `land` asks which branch to release.
 - Its PR is found whoever opened it, after fetching both branches. Its diffs and review run against `main` (Step 0, "A release (state R)").
 - The release source is never deleted: its Step 7 merges without `--delete-branch`, and Step 8 doesn't run (Rules).
 - A fix found during a release goes through its own PR into the source branch, never a direct commit to it; the release run then resumes from the updated source (Rules).
