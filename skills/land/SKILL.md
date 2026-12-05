@@ -1,13 +1,13 @@
 ---
 name: land
-description: Use when the user types /land, says "land it", "land the PR", "ship it", "ship the code", "ship the changes", "let's ship", "open a PR", "merge it", "release to main", or asks to push, PR, or merge current work, on GitHub or Azure DevOps — and when resuming any stage of that journey, committed-not-pushed, PR awaiting review, changes requested, approved-and-ready, or post-merge cleanup. Prefer over ad-hoc git, gh or az commands for anything on the branch→PR→merge→cleanup path; merge-side counterpart to the superpowers dev-loop skills. Not for resolving stray untracked files — that's git-triage. Claude Code's built-in /ship and /steward are separate commands only the user can type; land hands the post-push watch to /steward.
+description: Use when the user types /land, says "land it", "land the PR", "ship it", "ship the code", "ship the changes", "let's ship", "open a PR", "merge it", "release to main", or asks to push, PR, or merge current work, on GitHub or Azure DevOps — and when resuming any stage of that journey, committed-not-pushed, PR awaiting review, changes requested, approved-and-ready, or post-merge cleanup. Prefer over ad-hoc git, gh or az commands for anything on the branch→PR→merge→cleanup path; merge-side counterpart to the superpowers dev-loop skills. Not for resolving stray untracked files — that's git-triage. Claude Code's built-in /ship and /steward are separate commands only the user can type; land watches the PR itself after the push and merges when the gates pass.
 ---
 
 # Land — end-to-end code shipping
 
 This skill owns the full path from local changes to merged PRs to clean local state.
 
-**Land and Claude Code's built-in `/ship` and `/steward`.** Claude Code reserves the names `ship`, `ship-local` and `steward`, so this skill was renamed from `ship` to `land`. The built-in `/ship` runs one same-model `/code-review` and has none of the gates below. Land keeps the gates before the push (independent review, verification, the docs the reviewer approves, the project's policy) and the merge and cleanup after it. For the time between, when CI runs and reviewers comment, land hands the PR to the built-in `/steward` watch (Step 6). `/steward` watches the PR for up to 7 days, wakes only when something changes, fixes red checks, conflicts and comments, and never merges. Only the user can start it: Claude can't call `/ship` or `/steward`, so land tells the user what to type. It hands off cleanly to and from the superpowers dev-loop skills (`using-git-worktrees`, `finishing-a-development-branch`, `requesting-code-review`, `receiving-code-review`, `verification-before-completion`) rather than duplicating or contradicting them.
+**Land and Claude Code's built-in `/ship` and `/steward`.** Claude Code reserves the names `ship`, `ship-local` and `steward`, so this skill was renamed from `ship` to `land`. The built-in `/ship` runs one same-model `/code-review` and has none of the gates below. Land keeps the gates before the push (independent review, verification, the docs the reviewer approves, the project's policy) and the merge and cleanup after it. For the time between, when CI runs and reviewers comment, land watches the PR in the background with `scripts/pr_watch.sh` (Step 6). The script polls with no model turn and wakes Claude only when something changes. Land fixes red checks, conflicts and comments with its own gates, and merges when Step 7's gates pass, so the user types nothing. Claude can't start the built-in `/steward` (only the user can), so it is an option the user can type, not the default. It hands off cleanly to and from the superpowers dev-loop skills (`using-git-worktrees`, `finishing-a-development-branch`, `requesting-code-review`, `receiving-code-review`, `verification-before-completion`) rather than duplicating or contradicting them.
 
 The workflow is designed so that *any* starting state — uncommitted work, already-pushed PRs, a mix, or nothing to do — lands on the right entry point without the user having to specify.
 
@@ -97,7 +97,7 @@ Classify and announce the detected state in one line (e.g. "Resuming at merge fo
 - **Empty `statusCheckRollup`** for B4: a repo with no CI configured returns an empty array; treat empty-checks as green (the equivalent of "nothing to fail"). If the repo *should* have CI but the array is empty, that's a config bug — flag rather than merging blind.
 - **Draft PRs + pre-merge-gated CI:** an open *draft* hasn't run the gated CI yet, so empty `statusCheckRollup` on a draft is **not** B4-green — never merge it blind. A null-review draft classifies as **B** and resumes correctly at review → gate (Steps 4 → 6). CI coupling itself (push-triggered vs pre-merge-gated) is determined in Step 4 and decides whether review runs before or after the push.
 
-Why this matters: superpowers' `finishing-a-development-branch` (Option 2) ends after `gh pr create` — its job is done. Land takes over from there. The granular detection is what lets the two flows compose without friction and lets the user invoke land at any point in the journey, including after a `/steward` watch.
+Why this matters: superpowers' `finishing-a-development-branch` (Option 2) ends after `gh pr create` — its job is done. Land takes over from there. The granular detection is what lets the two flows compose without friction and lets the user invoke land at any point in the journey, including after a watch stopped with the session, or a `/steward` watch.
 
 ## Step 1: Identify logical change groups (State A or C)
 
@@ -307,7 +307,7 @@ A repo's `.github/pull_request_template.md` isn't applied with `--body-file`; th
 
 Stash the PR number for Steps 6–8.
 
-## Step 6: Open the merge gate, then hand the PR to /steward
+## Step 6: Open the merge gate, then watch the PR
 
 How CI gets triggered depends on the coupling from Step 4:
 
@@ -318,18 +318,42 @@ How CI gets triggered depends on the coupling from Step 4:
   - enqueue to the merge queue if the repo gates on `merge_group`.
 - **No CI:** `statusCheckRollup` is empty — nothing to wait for; go to Step 7 unless reviewers must still approve.
 
-**Then hand the wait to `/steward` (GitHub).** CI, the CodeRabbit app and human reviewers can take hours or days. Land doesn't sit in the session for that. Tell the user, and end the turn:
+**Then watch the PR in the background (GitHub).** CI, the CodeRabbit app and human reviewers can take hours or days. Land watches the PR itself, so the user types nothing, and the session spends no model turn while nothing changes. Skip the watch when there is nothing to wait for: no CI and no approval that the project's policy requires, or CI already green on the head with every required approval in. Then go to Step 7.
 
-> PR #<n> is open, reviewed and verified. To have Claude watch it for CI failures, conflicts and review comments, type `/steward +coderabbitai`. When it is green and approved, type `/steward stop`, then `/land` to merge.
+1. **Start the watch** with the Bash tool's `run_in_background`, and keep its state file outside the repo:
+
+   ```bash
+   bash <skill dir>/scripts/pr_watch.sh <pr> --state-file ~/.claude/land-watch/<owner>-<repo>/<pr>.json --fresh
+   ```
+
+   It polls the PR every 2 minutes with `gh` and exits when something needs Claude: a check fails, every check has finished, a new comment, review or inline comment, a new head commit, a merge conflict starts or ends, or the review decision changes. A check that starts, or passes while others still run, doesn't wake it. Exit 3 means the PR was merged or closed, 4 that 7 days passed with no event, and 2 that `gh` kept failing. Don't poll or sleep while it runs: its exit is the notification.
+2. **Tell the user in one line**, and end the turn: "PR #<n> is open, reviewed and verified. I'm watching it in the background and will fix CI failures, conflicts and review comments, and merge when every gate passes. Keep this session open; if it closes, type `/land` to resume."
+3. **On each event (exit 0)**, read the summary the script prints, then act on what changed:
+   - **A failed check:** read the log (`gh run view <run> --log-failed`) and fix the root cause as in Step 3.
+   - **A new comment, review or inline comment:** read the new ones (`gh pr view <pr> --comments`, `gh api repos/{owner}/{repo}/pulls/<pr>/comments`). Handle each as Step 4's "Consuming the reviewer's output" says: check it against the diff, push back when it is wrong, and reply in its thread. Step 4's round limit applies. A redesign goes to the user.
+   - **A merge conflict:** merge the base into the branch (`git merge origin/<base>`), resolve it, and run Step 3. Don't rebase: a force-push rewrites the commits that review and verification covered.
+   - **A new head that you didn't push:** a teammate pushed. Fetch it (`git fetch origin <branch>`, then `git merge --ff-only origin/<branch>`), and send its code through Step 4, and through Step 3b when it changes behavior.
+   - **Every check finished green, or the review decision changed:** go to Step 7. If changes were requested, handle them as state B2.
+
+   Land's own fixes keep every gate. Commit them with the hooks on, as one commit per pass. Send code changes through Step 4's review before the push, and behavior changes through Step 3b. Fixes to docs, tests or comments need neither. Refresh the PR body when the docs or a verdict change (Step 5).
+4. **Start the watch again.** After your own push, use `--fresh`, so the watch doesn't wake on the head you just pushed. In a pre-merge-gated repo, also start the one CI run on the new head first (`gh pr ready --undo <pr>`, then `gh pr ready <pr>`), because a push to a ready PR fires nothing. With no push (a reply only, or a finding you declined), start it without `--fresh`, so events that came while you worked still wake it.
+5. **On exit 3**, a merged PR goes to Step 8, and a closed one is reported and left. **On exit 4 or 2**, report it to the user and stop. `/land` resumes later.
+
+**Merge without asking** when Step 7's gates pass. The user asked for the PR to land, and Step 7's gates are the condition. A project's policy that asks the author to approve each merge still applies: then ask.
+
+**If the session closes**, the watch stops. Step 0 classifies the PR again at the next `/land`, and Step 6 starts the watch without `--fresh`, from the state file, so the events it missed wake it at once.
+
+**A release PR (state R)** is watched the same way, but nothing is committed to its head, which is the release source. A fix goes through its own PR into the source (Rules), and the watch then wakes on the new head.
+
+**The built-in `/steward`, at the user's choice.** A user who prefers Claude Code's own watch can type `/steward +coderabbitai` in place of land's watch. Stop land's watch first (`TaskStop`), so two watches don't act on one PR. Then tell the user to type `/steward stop`, then `/land`, when CI is green and every required approval is in. In a pre-merge-gated repo, tell them to come back after the watch's first fix push instead. Step 7's "Coming back from `/steward`" applies. Know its limits before offering it:
 
 - `+coderabbitai` makes the watch read the CodeRabbit app's comments, which it ignores by default. Leave it off when the repo has no CodeRabbit app.
-- The watch reads `.claude/skills/steward/SKILL.md` as its instructions, so it fixes findings the way land would. If the repo has none, offer to add it from `references/steward.md` (in this skill's folder) as its own commit on this branch. Make the offer before Step 5's push when you can, so Step 4's review covers the file. If the PR is already pushed, the new commit goes back through Step 4 before you hand over. Never add it unasked.
-- Each fix the watch pushes changes the head. In a push-coupled repo each push is one CI run. In a pre-merge-gated repo a push to a ready PR fires nothing, and the watch can't start a run on the new head, so the PR never turns green on its own. Step 7 starts that run. So in a gated repo, tell the user to come back to `/land` after the watch's first fix push, or when the PR is approved, and not to wait for green.
-- The watch's commits and pushes skip the repo's git hooks. Step 7 runs those checks on the head before the merge. A check after the push is too late for a hook that must stop the push itself, such as a secret scan in `pre-push`: a fix from the watch can publish a credential before Step 7 runs it. If the repo has such a hook, or a hook that can't run in Step 7 (one that needs the commit as it is being made), use the inline wait instead.
-- Don't hand a release PR (state R) to the watch. The watch commits its fixes straight to the PR's head, which is the release source, and a fix there must go through its own PR (Rules). Use the inline wait for a release.
-- `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. If it can't run, use the inline wait below.
+- It reads `.claude/skills/steward/SKILL.md` as its instructions. Offer to add one from `references/steward.md` as its own commit, before Step 5's push when you can, so Step 4's review covers it. Never add it unasked.
+- It skips the repo's git hooks, and Step 7 runs their checks only after its pushes. Don't offer it in a repo with a hook that must stop a push, such as a secret scan in `pre-push`, or a hook that can't run in Step 7.
+- It pushes a behavior-changing fix before Step 3b verifies it. Step 7 still holds the merge until Step 3b passes.
+- It never merges, and doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Never offer it for a release PR: it commits straight to the release source.
 
-**Inline wait (Azure DevOps, a release, a short CI, or when the user asks for no watch).** On Azure DevOps `/steward` can read checks and comments but can't reply, so watch there as `references/azure-devops.md` says.
+**Inline wait (Azure DevOps, or when the user asks for no background watch).** `pr_watch.sh` uses `gh`, so on Azure DevOps watch as `references/azure-devops.md` says.
 
 ```bash
 gh pr ready <pr>          # gated CI: draft → ready triggers the one run (or: gh workflow run / enqueue)
@@ -340,7 +364,9 @@ On failure: inspect logs (`gh run view --log-failed` for the failing run), fix t
 
 ## Step 7: Merge
 
-**Coming back from `/steward`.** Step 0 classifies the PR again: B4 when a person approved it, B when no one must approve it, as under the default policy. As B, Step 4 reviews only the commits since its last round, and Step 6 doesn't hand the PR to the watch again: hand off once per PR. When the user comes back from the watch, Step 6 goes on to Step 7, or to the inline wait if CI hasn't run on the head yet. In a pre-merge-gated repo, start that run first as the end of this paragraph says, because `gh pr ready` alone does nothing on a ready PR. If a watch is still on, ask the user to type `/steward stop` first: the watch blocks merges, and its next push could land between the check and the merge. Then fetch the watch's pushes and bring the checkout to the PR's head (`git fetch origin <branch>`, then `git merge --ff-only origin/<branch>`). If local changes or a diverged branch stop the fast-forward, stop and tell the user. Every check below runs on that head. Read what the watch pushed (`git log <last-reviewed-sha>..origin/<branch>`). The watch's git commands skip the repo's git hooks, so the Rule "never skip hooks" isn't met for its commits yet. Run the checks those hooks run on the head now, for each hook type the repo installs (look in `.git/hooks` or `core.hooksPath`). With pre-commit, `pre-commit run` runs only the `pre-commit` stage by default, so give each installed stage: `pre-commit run --hook-stage <stage> --from-ref origin/<base> --to-ref HEAD` for `pre-commit` and `pre-push`, and for `commit-msg`, `pre-commit run --hook-stage commit-msg --commit-msg-filename <file>` on each new commit's message. Without pre-commit, run the repo's hook scripts with the inputs git gives them. A failure is fixed like a Step 3 failure. Commits that change code go back through Step 4's review, and through Step 3b when they change behavior. Then make sure CI ran on the head itself: in a pre-merge-gated repo, checks from before the watch's pushes don't count, and an empty `statusCheckRollup` on a moved head is not green. Run CI again for one run on the head. `gh pr ready` does nothing on a PR that is already ready, so flip it back first (`gh pr ready --undo <pr>`, then `gh pr ready <pr>`), or use `gh workflow run` or the merge queue as Step 6 lists.
+**From land's own watch (Step 6)**, go straight to the gates below: its commits were made with the hooks on and went through Step 4 and Step 3b. Stop the watch first (`TaskStop`) if it still runs, so it can't act on a head you are about to merge.
+
+**Coming back from `/steward`.** Step 0 classifies the PR again: B4 when a person approved it, B when no one must approve it, as under the default policy. As B, Step 4 reviews only the commits since its last round, and Step 6 starts no new watch: the user chose `/steward` for this PR. When the user comes back from it, Step 6 goes on to Step 7, or to the inline wait if CI hasn't run on the head yet. In a pre-merge-gated repo, start that run first as the end of this paragraph says, because `gh pr ready` alone does nothing on a ready PR. If a watch is still on, ask the user to type `/steward stop` first: the watch blocks merges, and its next push could land between the check and the merge. Then fetch the watch's pushes and bring the checkout to the PR's head (`git fetch origin <branch>`, then `git merge --ff-only origin/<branch>`). If local changes or a diverged branch stop the fast-forward, stop and tell the user. Every check below runs on that head. Read what the watch pushed (`git log <last-reviewed-sha>..origin/<branch>`). The watch's git commands skip the repo's git hooks, so the Rule "never skip hooks" isn't met for its commits yet. Run the checks those hooks run on the head now, for each hook type the repo installs (look in `.git/hooks` or `core.hooksPath`). With pre-commit, `pre-commit run` runs only the `pre-commit` stage by default, so give each installed stage: `pre-commit run --hook-stage <stage> --from-ref origin/<base> --to-ref HEAD` for `pre-commit` and `pre-push`, and for `commit-msg`, `pre-commit run --hook-stage commit-msg --commit-msg-filename <file>` on each new commit's message. Without pre-commit, run the repo's hook scripts with the inputs git gives them. A failure is fixed like a Step 3 failure. Commits that change code go back through Step 4's review, and through Step 3b when they change behavior. Then make sure CI ran on the head itself: in a pre-merge-gated repo, checks from before the watch's pushes don't count, and an empty `statusCheckRollup` on a moved head is not green. Run CI again for one run on the head. `gh pr ready` does nothing on a PR that is already ready, so flip it back first (`gh pr ready --undo <pr>`, then `gh pr ready <pr>`), or use `gh workflow run` or the merge queue as Step 6 lists.
 
 When review is done (Step 4): `APPROVE`, or stopped under Step 4's limit with no normal-use defect open and each declined finding listed in `## Review`, **and** all CI checks are green **and** the PR carries a Step 3b verdict of `PASS` or `PASS+NOTES` that covers its head (or a reasoned `not applicable`, or `skipped at the user's instruction`) **and** a docs ↔ code verdict of `COVERED` (with every difference listed) from a check run right before merging, on the PR as it is now (or `not run (trivial: …)`, or `skipped at the user's instruction`). A PR resumed from Step 0 (States A2, B to B4) with no verdict in its body, or one older than a behavior-bearing change, goes through Step 3b first. Then:
 
@@ -388,7 +414,7 @@ Report a one-table summary of everything shipped this invocation:
 |---|---|---|---|---|---|---|---|
 | fix/foo | #42 | PASS | COVERED | ✓ | APPROVE | merged | branch+worktree removed |
 
-A run that stopped at Step 6 reports `handed to /steward` in the Merge column, and tells the user the two lines to type.
+A run whose watch still runs reports `watching` in the Merge column, and reminds the user to keep the session open. A PR handed to `/steward` reports `handed to /steward`, with the two lines to type.
 
 ## Rules
 
@@ -415,7 +441,7 @@ Claude Code's built-in commands:
 
 | Command | How land interacts |
 |---|---|
-| `/steward` | Step 6 hands it the wait after the push: CI, conflicts and comments, for up to 7 days. Land comes back at Step 7 to merge. `references/steward.md` is the repo instruction file that makes it fix findings land's way. |
+| `/steward` | An option the user can type in place of land's own watch (Step 6). Only the user can start it, it skips the repo's hooks, and it never merges, so land's watch is the default. Land comes back at Step 7 to merge. `references/steward.md` is the repo instruction file that makes it fix findings land's way. |
 | `/ship` | Not used. It reviews with one same-model `/code-review` and has no verification, docs or policy gate. A user who types it instead of `/land` skips those gates; if they then run `/land`, Step 0 resumes the PR and Step 7 holds the merge until the gates are met. |
 | `/code-review` | Not land's reviewer: the CodeRabbit CLI is (Step 4). `/code-review` is a same-model Claude reviewer, so it is the degraded fallback at most. |
 
