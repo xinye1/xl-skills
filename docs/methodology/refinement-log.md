@@ -23,6 +23,10 @@ Newest first. Each entry records what prompted the change, the evidence, what ch
 - `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Then Step 6 falls back to the inline wait.
 - Step 6's "No CI" case goes to Step 7 "unless reviewers must still approve". Before, it went straight to the merge; now a PR that waits for a human approver can be handed to the watch.
 - Step 9 reports `handed to /steward` in the Merge column for a run that stopped at Step 6.
+- The description gains the triggers `/land`, "land it", "land the PR" and "merge it", and a sentence saying that the built-in `/ship` and `/steward` are separate commands that only the user can type. Step 0's "Why this matters" note adds that `/land` can resume a PR after a `/steward` watch.
+- If a repo hook can't run in Step 7 (one that needs the commit while git makes it), Step 6 uses the inline wait instead of the watch.
+- Step 7 says how to run CI again on a ready PR: `gh pr ready --undo` then `gh pr ready`, or `gh workflow run`, or the merge queue. `gh pr ready` alone does nothing on a PR that is already ready.
+- `references/steward.md` tells the watch to run the project's fast checks (tests and lint) before each push, so that a fix doesn't spend a CI run to find a failure that a local check finds.
 - A new table, "Claude Code's built-in commands", says how land relates to `/steward`, `/ship` and `/code-review`. A user who types `/ship` skips land's gates. If they then run `/land`, Step 0 resumes the PR, and Step 7 holds the merge until the gates are met.
 
 **Considered and rejected.**

@@ -40,5 +40,6 @@ Why each part is there:
 | Check findings against the diff, push back, no performative agreement | Step 4, "Consuming the reviewer's output" (`superpowers:receiving-code-review`) |
 | Stop after three rounds | Step 4, "Stop after three rounds" |
 | One push per pass | Step 4's invariant: a fix must not cost a CI run that could have been shared |
+| Fast checks before each push | Step 3: don't push a red branch to let CI find the failure |
 | Name behavior-bearing commits | Step 3b: a verdict covers only the commit it ran on |
 | Update the doc in the same commit | Step 3c: the docs the reviewer approves must match the code |
