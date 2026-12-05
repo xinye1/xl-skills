@@ -7,8 +7,9 @@
 #   pr_watch.sh <pr> --state-file <file> [--handled | --pushed SHA] [--interval SEC] [--max-hours H]
 #
 # A wake event is one of: a check fails; every check has finished and the set
-# of results differs; the number of comments, reviews or inline review
-# comments from anyone but the gh user changes (land's own replies don't wake it); a new head commit;
+# of results differs; the set of comments, reviews or inline review
+# comments from anyone but the gh user changes, by ID, so a deleted comment plus a new one
+# in one poll still counts (land's own replies don't wake it); a new head commit;
 # a merge conflict starts or ends; the review decision changes.
 # A check that starts, or passes while others still run, is not an event:
 # that saves a model turn per check. A failure wakes at once, and the rest of
@@ -60,7 +61,7 @@ mkdir -p "$(dirname "$state_file")"
 snapshot() {
 	local view inline
 	view=$(gh pr view "$pr" --json state,headRefOid,mergeable,reviewDecision,statusCheckRollup,comments,reviews) || return 1
-	inline=$(gh api "repos/{owner}/{repo}/pulls/$pr/comments" --paginate --jq ".[] | select(.user.login != \"$me\") | .id" | wc -l) || return 1
+	inline=$(gh api "repos/{owner}/{repo}/pulls/$pr/comments" --paginate --jq ".[] | select(.user.login != \"$me\") | .id" | jq -sc 'sort') || return 1
 	jq -c --argjson inline "$inline" --arg me "$me" '
 		def result: (.conclusion // .state // "") | ascii_upcase;
 		def done: (.status // "COMPLETED") == "COMPLETED" and result != "PENDING" and result != "EXPECTED" and result != "";
@@ -75,8 +76,8 @@ snapshot() {
 				then "running"
 				else [$c[] | select(done) | "\(.name // .context):\(result)"] | sort end),
 			failed: [$c[] | select(failed) | (.name // .context)] | sort,
-			comments: [.comments[] | select(.author.login != $me)] | length,
-			reviews: [.reviews[] | select(.author.login != $me)] | length,
+			comments: [.comments[] | select(.author.login != $me) | .id] | sort,
+			reviews: [.reviews[] | select(.author.login != $me) | .id] | sort,
 			inline: $inline
 		}' <<<"$view"
 }
@@ -100,6 +101,8 @@ take() { # take VAR — a snapshot, retrying while gh fails
 	printf -v "$1" '%s' "$s"
 }
 
+# A state file from before comments, reviews and inline hold ID lists has
+# numbers there: the first poll differs from it, wakes once, and replaces it.
 # Checks start from nothing, and the PR counts as mergeable, so results and a
 # conflict that are already there are events.
 if [ -s "$state_file.next" ] && { [ "$handled" = 1 ] || [ -n "$pushed" ]; }; then

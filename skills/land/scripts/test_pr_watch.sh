@@ -28,7 +28,7 @@ elif [ "$1 $2" = "api user" ]; then
 	echo me
 elif [ "$1" = api ]; then
 	total=$(wc -l <"$SNAPS"); i=$(( n - ${FAILS:-0} > total ? total : n - ${FAILS:-0} ))
-	sed -n "${i}p" "$SNAPS" | jq -c '[range(._inline // 0) | {id: ., user: {login: "rabbit"}}]
+	sed -n "${i}p" "$SNAPS" | jq -c '[(._inline // [])[] | {id: ., user: {login: "rabbit"}}]
 		+ [range(._inline_mine // 0) | {id: (100 + .), user: {login: "me"}}]' | jq -r "${@: -1}"
 fi
 FAKE
@@ -36,11 +36,14 @@ chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH"
 
 # snap STATE HEAD CHECKS [COMMENTS] [MERGEABLE] [INLINE] [MINE] — CHECKS is a
-# jq array; MINE adds that many comments and inline comments by "me"
+# jq array; COMMENTS and INLINE are a count (IDs 1..n) or a JSON array of IDs;
+# MINE adds that many comments, reviews and inline comments by "me"
 snap() {
 	jq -cn --arg s "$1" --arg h "$2" --argjson c "$3" --argjson m "${4:-0}" --arg g "${5:-MERGEABLE}" --argjson i "${6:-0}" --argjson o "${7:-0}" \
-		'{state:$s, headRefOid:$h, mergeable:$g, reviewDecision:null, statusCheckRollup:$c,
-		  comments:([range($m)|{author:{login:"rabbit"}}] + [range($o)|{author:{login:"me"}}]), reviews:[], _inline:$i, _inline_mine:$o}'
+		'def ids: if type == "array" then . else [range(.)] end;
+		 {state:$s, headRefOid:$h, mergeable:$g, reviewDecision:null, statusCheckRollup:$c,
+		  comments:([($m|ids)[]|{id:"c\(.)", author:{login:"rabbit"}}] + [range($o)|{id:"m\(.)", author:{login:"me"}}]),
+		  reviews:([range($o)|{id:"rm\(.)", author:{login:"me"}}]), _inline:($i|ids), _inline_mine:$o}'
 }
 seed() { # seed NAME SNAPSHOT — the state file a watch leaves after seeing SNAPSHOT
 	printf '%s\n' "$2" >"$tmp/$1.seed"
@@ -79,7 +82,7 @@ check "a handled event isn't reported again" [ $rc = 4 ]
 cp "$tmp/a.state" "$tmp/a4.state"; cp "$tmp/a.state.next" "$tmp/a4.state.next"
 { snap OPEN a "$green"; snap OPEN a "$green" 1; } >"$tmp/a4.snaps"
 HANDLED=1 run a4
-check "a comment that came while Claude worked still wakes it" grep -q 'comments: 0 -> 1' "$tmp/a4.out"
+check "a comment that came while Claude worked still wakes it" grep -q 'comments: \[\] -> \["c0"\]' "$tmp/a4.out"
 
 # results and a conflict already there when the first watch starts are events
 snap OPEN a "$testred" >"$tmp/p.snaps"
@@ -101,14 +104,34 @@ check "the summary names the failed check" grep -q 'failed: \[\] -> \["test"\]' 
 # new comments and inline comments wake it; the gh user's own don't
 seed c "$(snap OPEN a "$green")"
 snap OPEN a "$green" 1 >"$tmp/c.snaps"
-run c; check "a new comment wakes" grep -q 'comments: 0 -> 1' "$tmp/c.out"
+run c; check "a new comment wakes" grep -q 'comments: \[\] -> \["c0"\]' "$tmp/c.out"
 seed d "$(snap OPEN a "$green")"
 snap OPEN a "$green" 0 MERGEABLE 2 >"$tmp/d.snaps"
-run d; check "a new inline comment wakes" grep -q 'inline: 0 -> 2' "$tmp/d.out"
+run d; check "a new inline comment wakes" grep -q 'inline: \[\] -> \[0,1\]' "$tmp/d.out"
 seed s "$(snap OPEN a "$green")"
 snap OPEN a "$green" 0 MERGEABLE 0 3 >"$tmp/s.snaps"
 HOURS=0 run s; rc=$?
 check "the gh user's own comments and replies don't wake" [ $rc = 4 ]
+
+# a delete plus an add inside one poll keeps the count but changes the IDs
+seed x "$(snap OPEN a "$green" '[1,2]' MERGEABLE '[5,6]')"
+snap OPEN a "$green" '[1,3]' MERGEABLE '[5,7]' >"$tmp/x.snaps"
+run x; rc=$?
+check "a deleted plus a new comment wakes" [ $rc = 0 ]
+check "the summary shows the changed comment IDs" grep -q 'comments: \["c1","c2"\] -> \["c1","c3"\]' "$tmp/x.out"
+check "a deleted plus a new inline comment wakes" grep -q 'inline: \[5,6\] -> \[5,7\]' "$tmp/x.out"
+
+# a state file from before the IDs (numeric counts) doesn't crash: it wakes
+# once, then the new state replaces it
+seed y "$(snap OPEN a "$green")"
+printf '%s\n' '{"state":"OPEN","head":"a","mergeable":"MERGEABLE","review":"","checks":["lint:SUCCESS","test:SUCCESS"],"failed":[],"comments":2,"reviews":1,"inline":3}' >"$tmp/y.state"
+snap OPEN a "$green" 2 MERGEABLE 3 >"$tmp/y.snaps"
+run y; rc=$?
+check "an old numeric state file wakes once without crashing" [ $rc = 0 ]
+check "the summary shows the old count and the new IDs" grep -q 'comments: 2 -> \["c0","c1"\]' "$tmp/y.out"
+HANDLED=1 HOURS=0 run y; rc=$?
+check "after --handled the old-format state is gone and it stays quiet" [ $rc = 4 ]
+check "the state file now holds ID lists" grep -q '"comments":\["c0","c1"\]' "$tmp/y.state"
 
 # UNKNOWN mergeability is not an event; a conflict is
 seed e "$(snap OPEN a "$green")"
@@ -161,7 +184,7 @@ check "--pushed doesn't wake on the head Claude pushed" [ $rc = 4 ]
 seed t "$(snap OPEN a "$green")"
 snap OPEN b '[]' 1 >"$tmp/t.snaps"
 PUSHED=b run t
-check "--pushed keeps a comment that came meanwhile" grep -q 'comments: 0 -> 1' "$tmp/t.out"
+check "--pushed keeps a comment that came meanwhile" grep -q 'comments: \[\] -> \["c0"\]' "$tmp/t.out"
 seed u "$(snap OPEN a "$green")"
 snap OPEN c '[]' >"$tmp/u.snaps"
 PUSHED=b run u
