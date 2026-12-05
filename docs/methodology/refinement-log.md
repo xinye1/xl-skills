@@ -13,7 +13,12 @@ Newest first. Each entry records what prompted the change, the evidence, what ch
 - `skills/ship` → `skills/land`. Every live reference changed with it: the other skills, `README.md`, `docs/upstream.md` and `pstack-pin.sh`. The dated entries in this log, the reports and the INDEX keep `ship`, because they record history. The policy names (`ship-policy`, `docs/ship-policy.md`) keep `ship`, so existing project policies still apply.
 - Step 6 opens the merge gate as before, then tells the user to type `/steward +coderabbitai`, and later `/steward stop` and `/land` to merge. The inline `gh pr checks --watch` loop stays for Azure DevOps, a short CI, or a user who wants no watch.
 - Step 7 starts with what changes after a watch. The watch's code commits go back through review, and through verification when they change behavior. In a pre-merge-gated repo, checks from before the watch's pushes don't count, so the gate opens again for one run on the head.
-- New `references/steward.md`: an instruction file for the watch that carries land's review rules (check before acting, no performative agreement, three rounds, one push per pass), and that names behavior-bearing commits for `/land` to check again.
+- New `references/steward.md`: an instruction file for the watch that carries land's review rules (check before acting, no performative agreement, three rounds, one push per pass), and that names behavior-bearing commits for `/land` to check again. Step 6 offers to add it to a repo as its own commit before the push, and never adds it unasked, because the watch's limits forbid it to edit `.claude/` and the file changes how the watch acts.
+- Step 7 asks the user to type `/steward stop` before the merge when a watch is still on. The watch blocks merges, and a push from it could land between the last check and the merge.
+- `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Then Step 6 falls back to the inline wait.
+- Step 6's "No CI" case goes to Step 7 "unless reviewers must still approve". Before, it went straight to the merge; now a PR that waits for a human approver can be handed to the watch.
+- Step 9 reports `handed to /steward` in the Merge column for a run that stopped at Step 6.
+- A new table, "Claude Code's built-in commands", says how land relates to `/steward`, `/ship` and `/code-review`. A user who types `/ship` skips land's gates. If they then run `/land`, Step 0 resumes the PR, and Step 7 holds the merge until the gates are met.
 
 **Considered and rejected.**
 
