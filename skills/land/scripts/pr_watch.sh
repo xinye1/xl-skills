@@ -19,8 +19,9 @@
 # watch doesn't wake on the head you just pushed.
 #
 # Exit codes: 0 an event (a summary is printed), 3 the PR was merged or closed,
-# 4 --max-hours passed with no event, 2 gh kept failing, 64 bad usage.
-set -u
+# 4 --max-hours passed with no event, 2 gh failed 10 times in a row, 64 bad
+# usage or no jq. A missing or empty state file acts like --fresh.
+set -u -o pipefail
 
 usage() { echo "usage: pr_watch.sh <pr> --state-file <file> [--fresh] [--interval SEC] [--max-hours H]" >&2; exit 64; }
 
@@ -88,7 +89,11 @@ deadline=$(($(date +%s) + max_hours * 3600))
 while :; do
 	take now
 	# GitHub reports UNKNOWN while it computes mergeability: keep the last value.
-	now=$(jq -c --argjson b "$base" 'if .mergeable == "UNKNOWN" then .mergeable = $b.mergeable else . end' <<<"$now")
+	# Checks that start, or still run with none failed, are not an event either:
+	# keep the last results until every check has finished.
+	now=$(jq -c --argjson b "$base" '
+		(if .mergeable == "UNKNOWN" then .mergeable = $b.mergeable else . end)
+		| if .checks == "running" then .checks = $b.checks else . end' <<<"$now")
 	state=$(jq -r .state <<<"$now")
 	if [ "$state" != OPEN ]; then
 		printf '%s\n' "$now" >"$state_file"

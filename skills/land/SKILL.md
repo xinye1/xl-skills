@@ -326,7 +326,7 @@ How CI gets triggered depends on the coupling from Step 4:
    bash <skill dir>/scripts/pr_watch.sh <pr> --state-file ~/.claude/land-watch/<owner>-<repo>/<pr>.json --fresh
    ```
 
-   It polls the PR every 2 minutes with `gh` and exits when something needs Claude: a check fails, every check has finished, a new comment, review or inline comment, a new head commit, a merge conflict starts or ends, or the review decision changes. A check that starts, or passes while others still run, doesn't wake it. Exit 3 means the PR was merged or closed, 4 that 7 days passed with no event, and 2 that `gh` kept failing. Don't poll or sleep while it runs: its exit is the notification.
+   It polls the PR every 2 minutes with `gh` and exits when something needs Claude: a check fails, every check has finished, a new comment, review or inline comment, a new head commit, a merge conflict starts or ends, or the review decision changes. A check that starts, or passes while others still run, doesn't wake it. Exit 3 means the PR was merged or closed, 4 that 7 days passed with no event, 2 that `gh` failed 10 times in a row, and 64 bad arguments or no `jq`. Don't poll or sleep while it runs: its exit is the notification.
 2. **Tell the user in one line**, and end the turn: "PR #<n> is open, reviewed and verified. I'm watching it in the background and will fix CI failures, conflicts and review comments, and merge when every gate passes. Keep this session open; if it closes, type `/land` to resume."
 3. **On each event (exit 0)**, read the summary the script prints, then act on what changed:
    - **A failed check:** read the log (`gh run view <run> --log-failed`) and fix the root cause as in Step 3.

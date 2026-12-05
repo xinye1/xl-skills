@@ -73,6 +73,29 @@ run e
 check "UNKNOWN mergeability doesn't wake" [ "$(cat "$tmp/e.ctr")" = 3 ]
 check "a conflict wakes" grep -q 'mergeable: "MERGEABLE" -> "CONFLICTING"' "$tmp/e.out"
 
+# a check that starts after a finished baseline is not an event; a rerun that
+# ends the same is not one either; one that ends red is
+{ snap OPEN a "$green"; snap OPEN a "$pend"; snap OPEN a "$green"; } >"$tmp/m.snaps"
+HOURS=0 run m; rc=$?
+check "a rerun that starts and ends green doesn't wake" [ $rc = 4 ]
+{ snap OPEN a '[]'; snap OPEN a "$pend"; snap OPEN a "$pend"; snap OPEN a "$green"; } >"$tmp/n.snaps"
+run n; rc=$?
+check "checks starting on an empty baseline don't wake" [ "$(cat "$tmp/n.ctr")" = 4 ]
+
+# a failing gh api is retried, not read as zero inline comments
+mv "$tmp/bin/gh" "$tmp/bin/gh.real"
+cat >"$tmp/bin/gh" <<'FAKE'
+#!/usr/bin/env bash
+if [ "$1" = api ] && [ ! -e "$APIOK" ]; then touch "$APIOK"; echo "HTTP 502" >&2; exit 1; fi
+exec "$(dirname "$0")/gh.real" "$@"
+FAKE
+chmod +x "$tmp/bin/gh"
+{ snap OPEN a "$green" 0 MERGEABLE 2; snap OPEN a "$green" 0 MERGEABLE 2; } >"$tmp/o.snaps"
+cp "$tmp/d.state" "$tmp/o.state"
+APIOK="$tmp/o.apiok" HOURS=0 run o; rc=$?
+check "a failing gh api is retried" [ $rc = 4 ]
+mv "$tmp/bin/gh.real" "$tmp/bin/gh"
+
 # a merged PR ends the watch with exit 3
 { snap OPEN a "$green"; snap MERGED a "$green"; } >"$tmp/f.snaps"
 run f; rc=$?
