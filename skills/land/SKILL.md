@@ -323,7 +323,7 @@ How CI gets triggered depends on the coupling from Step 4:
 > PR #<n> is open, reviewed and verified. To have Claude watch it for CI failures, conflicts and review comments, type `/steward +coderabbitai`. When it is green and approved, type `/steward stop`, then `/land` to merge.
 
 - `+coderabbitai` makes the watch read the CodeRabbit app's comments, which it ignores by default. Leave it off when the repo has no CodeRabbit app.
-- The watch reads `.claude/skills/steward/SKILL.md` as its instructions, so it fixes findings the way land would. If the repo has none, offer to add it from `references/steward.md` (in this skill's folder) as its own commit on this branch, before the push. Never add it unasked.
+- The watch reads `.claude/skills/steward/SKILL.md` as its instructions, so it fixes findings the way land would. If the repo has none, offer to add it from `references/steward.md` (in this skill's folder) as its own commit on this branch. Make the offer before Step 5's push when you can, so Step 4's review covers the file. If the PR is already pushed, the new commit goes back through Step 4 before you hand over. Never add it unasked.
 - Each fix the watch pushes changes the head. In a push-coupled repo each push is one CI run. In a pre-merge-gated repo a push to a ready PR fires nothing, so the checks GitHub shows belong to an older commit. Step 7 handles both.
 - `/steward` doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. If it can't run, use the inline wait below.
 
