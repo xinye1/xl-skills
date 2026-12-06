@@ -193,7 +193,7 @@ A performance number goes through pstack's `benchmark-checklist`, and any other 
 
 A number that couldn't be checked is reported as unchecked or inconclusive, never as a gain.
 
-**A verdict covers the commit it ran on.** If a review fix (Step 4) or CI fix (Step 6) later changes behavior-bearing code, the verdict no longer covers the head. Land verifies its own fix again before it pushes it (in a push-coupled repo, Step 4 runs before the first push). A fix that the built-in `/steward` pushes goes out before this gate. Step 7 verifies it before the merge, so no unverified code merges. Fixes to docs, tests or comments only don't need it; check with `git diff --stat <verdict-sha>..HEAD`.
+**A verdict covers the commit it ran on.** If a review fix (Step 4) or CI fix (Step 6) later changes behavior-bearing code, the verdict no longer covers the head. Land verifies its own fix again before it pushes it (in a push-coupled repo, Step 4 runs before the first push). A fix that the built-in `/steward` pushes goes out before this gate. Step 7 holds the merge until a Step 3b verdict covers the head: a verifier's pass, or the user's explicit go-ahead to skip verification. Fixes to docs, tests or comments only don't need it; check with `git diff --stat <verdict-sha>..HEAD`.
 
 Put the verdict in the PR body (Step 5, `## Verification`): the verdict, the commit, the features and entry points driven, the key observations, and where the evidence is.
 
@@ -352,7 +352,7 @@ How CI gets triggered depends on the coupling from Step 4:
 - `+coderabbitai` makes the watch read the CodeRabbit app's comments, which it ignores by default. Leave it off when the repo has no CodeRabbit app.
 - It reads `.claude/skills/steward/SKILL.md` as its instructions. Offer to add one from `references/steward.md` as its own commit, before Step 5's push when you can, so Step 4's review covers it. Never add it unasked.
 - It skips the repo's git hooks, and Step 7 runs their checks only after its pushes. Don't offer it in a repo with a hook that must stop a push, such as a secret scan in `pre-push`, or a hook that can't run in Step 7.
-- It pushes a behavior-changing fix before Step 3b verifies it, so the PR's head can carry unverified code that CI and reviewers see. Step 7 still holds the merge until Step 3b passes on that head. This is accepted: the gate is at the merge, and making the watch stop for each such fix would take away the reason to choose it.
+- It pushes a behavior-changing fix before Step 3b verifies it, so the PR's head can carry unverified code that CI and reviewers see. Step 7 still holds the merge until a Step 3b verdict covers that head. This is accepted: the gate is at the merge, and making the watch stop for each such fix would take away the reason to choose it.
 - It never merges, and doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Never offer it for a release PR: it commits straight to the release source.
 
 **Inline wait (Azure DevOps, or when the user asks for no background watch).** `pr_watch.sh` uses `gh`, so on Azure DevOps watch as `references/azure-devops.md` says.
