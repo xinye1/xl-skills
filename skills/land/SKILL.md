@@ -193,7 +193,7 @@ A performance number goes through pstack's `benchmark-checklist`, and any other 
 
 A number that couldn't be checked is reported as unchecked or inconclusive, never as a gain.
 
-**A verdict covers the commit it ran on.** If a review fix (Step 4) or CI fix (Step 6) later changes behavior-bearing code, the verdict no longer covers the head: verify again before the next push (in a push-coupled repo, Step 4 runs before the first push) and before merging. Fixes to docs, tests or comments only don't need it; check with `git diff --stat <verdict-sha>..HEAD`.
+**A verdict covers the commit it ran on.** If a review fix (Step 4) or CI fix (Step 6) later changes behavior-bearing code, the verdict no longer covers the head. Land verifies its own fix again before it pushes it (in a push-coupled repo, Step 4 runs before the first push). A fix that the built-in `/steward` pushes goes out before this gate. Step 7 holds the merge until a Step 3b verdict covers the head: a verifier's pass, or the user's explicit go-ahead to skip verification. Fixes to docs, tests or comments only don't need it; check with `git diff --stat <verdict-sha>..HEAD`.
 
 Put the verdict in the PR body (Step 5, `## Verification`): the verdict, the commit, the features and entry points driven, the key observations, and where the evidence is.
 
@@ -328,7 +328,7 @@ How CI gets triggered depends on the coupling from Step 4:
 
    Add `--pushed <sha>` (the full 40-character SHA from `git rev-parse HEAD`) when you pushed `<sha>` since the state file was last written (on a resumed PR).
 
-   It polls the PR every 2 minutes with `gh` (`--interval SEC` changes this) and exits when something needs Claude: a check fails, every check has finished with results that differ from the last handled ones, the number of comments, reviews or inline comments from anyone but your `gh` account changes (your own replies don't wake it), a new head commit, a merge conflict starts or ends, or the review decision changes. A check that starts, or passes while others still run, doesn't wake it. On a first watch, check results and a conflict that are already there wake it at once. Exit 3 means the PR was merged or closed, 4 that 7 days passed with no event (`--max-hours H` changes this), 2 that `gh` failed 10 times in a row, and 64 bad arguments or no `jq`. Don't poll or sleep while it runs: its exit is the notification.
+   It polls the PR every 2 minutes with `gh` (`--interval SEC` changes this) and exits when something needs Claude: a check fails, every check has finished with results that differ from the last handled ones, the set of comments, reviews or inline comments from anyone but your `gh` account changes, tracked by ID so a deleted comment plus a new one still counts (your own replies don't wake it), a new head commit, a merge conflict starts or ends, or the review decision changes. A check that starts, or passes while others still run, doesn't wake it. On a first watch, check results and a conflict that are already there wake it at once. Exit 3 means the PR was merged or closed, 4 that 7 days passed with no event (`--max-hours H` changes this), 2 that `gh` failed 10 times in a row, and 64 bad arguments or no `jq`. Don't poll or sleep while it runs: its exit is the notification.
 2. **Tell the user in one line**, and end the turn: "PR #<n> is open, reviewed and verified. I'm watching it in the background and will fix CI failures, conflicts and review comments, and merge when every gate passes. Keep this session open; if it closes, type `/land` to resume."
 3. **On each event (exit 0)**, read the summary the script prints, then act on what changed:
    - **A failed check:** read the log (`gh run view <run> --log-failed`) and fix the root cause as in Step 3.
@@ -352,7 +352,7 @@ How CI gets triggered depends on the coupling from Step 4:
 - `+coderabbitai` makes the watch read the CodeRabbit app's comments, which it ignores by default. Leave it off when the repo has no CodeRabbit app.
 - It reads `.claude/skills/steward/SKILL.md` as its instructions. Offer to add one from `references/steward.md` as its own commit, before Step 5's push when you can, so Step 4's review covers it. Never add it unasked.
 - It skips the repo's git hooks, and Step 7 runs their checks only after its pushes. Don't offer it in a repo with a hook that must stop a push, such as a secret scan in `pre-push`, or a hook that can't run in Step 7.
-- It pushes a behavior-changing fix before Step 3b verifies it. Step 7 still holds the merge until Step 3b passes.
+- It pushes a behavior-changing fix before Step 3b verifies it, so the PR's head can carry unverified code that CI and reviewers see. Step 7 still holds the merge until a Step 3b verdict covers that head. This is accepted: the gate is at the merge, and making the watch stop for each such fix would take away the reason to choose it.
 - It never merges, and doesn't start in plan mode, bypass mode, a background session, with Remote Control on, or on native Windows. Never offer it for a release PR: it commits straight to the release source.
 
 **Inline wait (Azure DevOps, or when the user asks for no background watch).** `pr_watch.sh` uses `gh`, so on Azure DevOps watch as `references/azure-devops.md` says.
