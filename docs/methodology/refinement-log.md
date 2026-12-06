@@ -11,7 +11,8 @@ Newest first. Each entry records what prompted the change, the evidence, what ch
 **What changed.**
 - `handover`: the "work in a worktree" guardrail (both templates) says to put the worktree beside the repo, for example `../<repo>-wt/<branch>`, never in the session's scratchpad or `/tmp`. A worktree keeps its git data in the main repo, so a repo that is itself in `/tmp` is reported to the user.
 - `land` Step 7: the CodeRabbit app's `NEUTRAL` "Review rate limited" check is neither a failure nor a review. It doesn't block the merge when a clean CLI review covers the head, and it never counts as the review. After a CLI result `completed with warnings`, Step 4 still needs the app's review, so land waits and asks the app again.
-- `land` Step 8: when `git worktree remove` says `is not a working tree`, first rule out a mistyped path with `git worktree list`; then run `git worktree prune`, go on, and tell the user the folder was gone.
+- `land` Step 6: a `NEUTRAL` rate-limited app check counts as finished, so the all-green event still goes to Step 7, which decides.
+- `land` Step 8: when the worktree folder is already gone, `git branch -d` refuses (git still lists the branch as checked out) or `git worktree remove` says `is not a working tree`. Land first rules out a mistyped path with `git worktree list`, then runs `git worktree prune`, deletes the branch again, and tells the user the folder was gone.
 
 **Considered and rejected.** Waiting for the app to re-review the head before merging: the CLI is the primary reviewer (Step 4), and the app's free tier rate-limits often, so the wait would hold merges for no new review.
 
