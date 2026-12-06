@@ -376,7 +376,7 @@ When review is done (Step 4): `APPROVE`, or stopped under Step 4's limit with no
 - If the user explicitly said to ship without docs, `Docs: skipped at the user's instruction (<reason>)` stands. There is nothing to check, and the verdict line says so rather than claiming a check ran.
 - Otherwise, run the docs ↔ code check (the brief is in the reference) on the PR's current head, base and docs, and put its verdict in the body. Resolve a gap it finds as Step 3c says. On an open PR the fixes are pushed before the body is refreshed, and like any new commit they go back through Step 4, and through Step 6 when CI runs. Then the check runs again.
 
-**The CodeRabbit app's check is not CI.** When the app hits its rate limit, its check ends as `NEUTRAL` ("Review rate limited"). That is not a failure, and it is not a review of the head. It doesn't block the merge when the CodeRabbit CLI review (Step 4) covers the head. Never count it as the review.
+**The CodeRabbit app's check is not CI.** When the app hits its rate limit, its check ends as `NEUTRAL` ("Review rate limited"). That is not a failure, and it is not a review of the head. It doesn't block the merge when a clean CodeRabbit CLI review (Step 4) covers the head. After a CLI trailer of `Review completed with warnings`, Step 4 also needs the app's review: wait for the limit, then ask the app again with a `@coderabbitai review` comment. Never count the `NEUTRAL` check as the review.
 
 If a teammate has already approved and the description then changes, tell them what changed, because they approved the earlier version.
 
@@ -408,7 +408,7 @@ Use `-d`, not `-D`. If safe-delete refuses ("branch not fully merged"), that mea
 git worktree remove <worktree-path>
 ```
 
-If the worktree has uncommitted changes for some reason, this will refuse — investigate rather than `--force`. If git says the path `is not a working tree`, the folder is already gone (a worktree in a scratchpad or `/tmp` can be cleared). Run `git worktree prune` and go on: the merge holds every pushed commit. Tell the user the folder was gone before cleanup, because any uncommitted work in it is lost.
+If the worktree has uncommitted changes for some reason, this will refuse — investigate rather than `--force`. If git says the path `is not a working tree`, compare the path with `git worktree list`: a mistyped path gives the same error. When the list doesn't show it and the folder doesn't exist, it is already gone (a worktree in a scratchpad or `/tmp` can be cleared). Run `git worktree prune` and go on: the merge holds every pushed commit. Tell the user the folder was gone before cleanup, because any uncommitted work in it is lost.
 
 ## Step 9: Summary
 
