@@ -9,9 +9,9 @@ Newest first. Each entry records what prompted the change, the evidence, what ch
 **Evidence.** The handover put the worktree "under the scratchpad". By `land`'s Step 8 the folder was gone and git no longer listed it, so `git worktree remove` failed with `is not a working tree`. Every commit had been pushed, so nothing was lost; uncommitted work would have been. On the same PR the CodeRabbit app's review of the last head was rate-limited, and its check ended `NEUTRAL`. Step 7 asks for "all CI checks green" and didn't say how that check counts. The CodeRabbit CLI had reviewed that head with no findings, so the PR merged.
 
 **What changed.**
-- `handover`: the "work in a worktree" guardrail (both templates) says to put the worktree beside the repo, for example `../<repo>-wt/<branch>`, never in the session's scratchpad or `/tmp`.
-- `land` Step 7: the CodeRabbit app's `NEUTRAL` "Review rate limited" check is neither a failure nor a review. It doesn't block the merge when the CLI review covers the head, and it never counts as the review.
-- `land` Step 8: when `git worktree remove` says `is not a working tree`, run `git worktree prune`, go on, and tell the user the folder was gone.
+- `handover`: the "work in a worktree" guardrail (both templates) says to put the worktree beside the repo, for example `../<repo>-wt/<branch>`, never in the session's scratchpad or `/tmp`. A worktree keeps its git data in the main repo, so a repo that is itself in `/tmp` is reported to the user.
+- `land` Step 7: the CodeRabbit app's `NEUTRAL` "Review rate limited" check is neither a failure nor a review. It doesn't block the merge when a clean CLI review covers the head, and it never counts as the review. After a CLI result `completed with warnings`, Step 4 still needs the app's review, so land waits and asks the app again.
+- `land` Step 8: when `git worktree remove` says `is not a working tree`, first rule out a mistyped path with `git worktree list`; then run `git worktree prune`, go on, and tell the user the folder was gone.
 
 **Considered and rejected.** Waiting for the app to re-review the head before merging: the CLI is the primary reviewer (Step 4), and the app's free tier rate-limits often, so the wait would hold merges for no new review.
 
