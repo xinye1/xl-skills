@@ -2,6 +2,20 @@
 
 Newest first. Each entry records what prompted the change, the evidence, what changed, what was considered and rejected, and what the pass caught along the way.
 
+## 2026-12-06 — Worktrees beside the repo, not in the scratchpad; the CodeRabbit app's rate-limited check is not CI
+
+**Trigger.** The session that shipped PR #62 (issues #58 and #60) found two gaps in its retrospective, and the user asked for both fixes.
+
+**Evidence.** The handover put the worktree "under the scratchpad". By `land`'s Step 8 the folder was gone and git no longer listed it, so `git worktree remove` failed with `is not a working tree`. Every commit had been pushed, so nothing was lost; uncommitted work would have been. On the same PR the CodeRabbit app's review of the last head was rate-limited, and its check ended `NEUTRAL`. Step 7 asks for "all CI checks green" and didn't say how that check counts. The CodeRabbit CLI had reviewed that head with no findings, so the PR merged.
+
+**What changed.**
+- `handover`: the "work in a worktree" guardrail (both templates) says to put the worktree beside the repo, for example `../<repo>-wt/<branch>`, never in the session's scratchpad or `/tmp`. A worktree keeps its git data in the main repo, so a repo that is itself in `/tmp` is reported to the user.
+- `land` Step 7: the CodeRabbit app's `NEUTRAL` "Review rate limited" check is neither a failure nor a review. It doesn't block the merge when a clean CLI review covers the head, and it never counts as the review. After a CLI result `completed with warnings`, Step 4 still needs the app's review, so land waits and asks the app again.
+- `land` Step 6: a `NEUTRAL` rate-limited app check counts as finished, so the all-green event still goes to Step 7, which decides.
+- `land` Step 8: when the worktree folder is already gone, `git branch -d` refuses (git still lists the branch as checked out) or `git worktree remove` says `is not a working tree`. Land first rules out a mistyped path with `git worktree list`, then runs `git worktree prune`, deletes the branch again, and tells the user the folder was gone.
+
+**Considered and rejected.** Waiting for the app to re-review the head before merging: the CLI is the primary reviewer (Step 4), and the app's free tier rate-limits often, so the wait would hold merges for no new review.
+
 ## 2026-12-05 — `land` watches the PR itself and merges, so the user types nothing after `/land`
 
 **Trigger.** The user asked, the same day as the rename below, for the `/steward` step to start "automatically in the workflow without manual intervention".
