@@ -335,7 +335,7 @@ How CI gets triggered depends on the coupling from Step 4:
    - **A new comment, review or inline comment:** read the new ones (`gh pr view <pr> --comments`, `gh api repos/{owner}/{repo}/pulls/<pr>/comments`). Handle each as Step 4's "Consuming the reviewer's output" says: check it against the diff, push back when it is wrong, and reply in its thread. Step 4's round limit applies. A redesign goes to the user.
    - **A merge conflict:** fetch the base and merge it into the branch (`git fetch origin <base>`, then `git merge origin/<base>`), resolve it, and run Step 3. Don't rebase: a force-push rewrites the commits that review and verification covered.
    - **A new head that you didn't push:** a teammate pushed. Fetch it (`git fetch origin <branch>`, then `git merge --ff-only origin/<branch>`), and send its code through Step 4, and through Step 3b when it changes behavior.
-   - **Every check finished green, or the review decision changed:** go to Step 7. If changes were requested, handle them as state B2.
+   - **Every check finished green, or the review decision changed:** go to Step 7. A CodeRabbit app check that ended `NEUTRAL` because of its rate limit counts as green here; Step 7 says when it blocks the merge. If changes were requested, handle them as state B2.
 
    Land's own fixes keep every gate. Commit them with the hooks on, as one commit per pass. Send every fix through Step 4's review before the push, and behavior changes through Step 3b too. Fixes to docs, tests or comments don't need Step 3b. Refresh the PR body when the docs or a verdict change (Step 5).
 4. **Start the watch again.** After your own push, add `--pushed <sha>` with the full SHA of the head you pushed (`git rev-parse HEAD`): a short SHA never matches GitHub's head, so it causes a false event. The watch then accepts that head and waits for its checks, and keeps every other event, such as a comment that came while you worked. In a pre-merge-gated repo, first start the one CI run on the new head with the mechanism chosen above, because a push to a ready PR fires nothing: `gh pr ready --undo <pr>` then `gh pr ready <pr>` for a `ready_for_review` trigger, `gh workflow run` for `workflow_dispatch`, or the merge queue for `merge_group`. With no push (a reply only, or a finding you declined), add `--handled`. Each restart after an event needs one of the two: the watch keeps an event pending until then, so an event that a closed session left unhandled is reported again.
@@ -376,6 +376,8 @@ When review is done (Step 4): `APPROVE`, or stopped under Step 4's limit with no
 - If the user explicitly said to ship without docs, `Docs: skipped at the user's instruction (<reason>)` stands. There is nothing to check, and the verdict line says so rather than claiming a check ran.
 - Otherwise, run the docs ↔ code check (the brief is in the reference) on the PR's current head, base and docs, and put its verdict in the body. Resolve a gap it finds as Step 3c says. On an open PR the fixes are pushed before the body is refreshed, and like any new commit they go back through Step 4, and through Step 6 when CI runs. Then the check runs again.
 
+**The CodeRabbit app's check is not CI.** When the app hits its rate limit, its check ends as `NEUTRAL` ("Review rate limited"). That is not a failure, and it is not a review of the head. It doesn't block the merge when a clean CodeRabbit CLI review (Step 4) covers the head. After a CLI trailer of `Review completed with warnings`, Step 4 also needs the app's review: wait for the limit, then ask the app again with a `@coderabbitai review` comment. Never count the `NEUTRAL` check as the review.
+
 If a teammate has already approved and the description then changes, tell them what changed, because they approved the earlier version.
 
 Merge the head the check ran on, so a push that lands during the check can't merge unchecked. If the head has moved, GitHub refuses, and the gate runs again:
@@ -406,7 +408,7 @@ Use `-d`, not `-D`. If safe-delete refuses ("branch not fully merged"), that mea
 git worktree remove <worktree-path>
 ```
 
-If the worktree has uncommitted changes for some reason, this will refuse — investigate rather than `--force`.
+If the worktree has uncommitted changes for some reason, this will refuse — investigate rather than `--force`. **A worktree folder that is already gone** (a worktree in a scratchpad or `/tmp` can be cleared): `git branch -d` then refuses because git still lists the branch as checked out in a worktree, or `git worktree remove` says `is not a working tree`. First compare the path with `git worktree list`, because a mistyped path gives the same error. When the folder doesn't exist (the list marks it `prunable`, or doesn't show it), run `git worktree prune`, then the branch delete again: the merge holds every pushed commit. Tell the user the folder was gone before cleanup, because any uncommitted work in it is lost.
 
 ## Step 9: Summary
 
