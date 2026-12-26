@@ -56,7 +56,7 @@ A 30-second search is far cheaper than writing, debugging, and maintaining a dup
 
 Before claiming a task is done, walk through these five questions. If any answer is "no" or "not sure", the task is not done.
 
-1. **Does the asked-for thing work end-to-end?** Not "the code compiles" — actually run the path the user will exercise. For UI work, open it in a browser and click through it. For a CLI, run the command. For a library function, call it from a script.
+1. **Does the asked-for thing work end-to-end?** Not "the code compiles" — actually run the path the user will exercise. For UI work, open it in a browser and click through it. For a CLI, run the command. For a library function, call it from a script. If the repo has a `verify-<app>` skill (`.claude/skills/verify-*/` with a `features/` map), use its launch and drive steps instead of inventing your own.
 2. **Is it covered by a test that would catch it breaking?** For features: the normal path and at least one obviously-broken input. For bug fixes: a regression test that fails without your change and passes with it.
 3. **Are the docs that the project actually uses updated?** Public API reference, README entry, type signatures, docstrings — whichever the project actually consults. Don't write docs the project has no convention for; do update the docs the project does.
 4. **Are the loose ends inside this diff resolved, or explicitly out of scope?** Half-finished implementations, dead branches, unused imports, TODOs left by *this* change — all gone, or named to the user as out of scope with a reason.
