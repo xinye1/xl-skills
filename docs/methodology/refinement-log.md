@@ -2,6 +2,27 @@
 
 Newest first. Each entry records what prompted the change, the evidence, what changed, what was considered and rejected, and what the pass caught along the way.
 
+## 2026-12-26 — pstack's formal verification pair, and the verify skill used before the gate
+
+**Trigger.** The user asked to install pstack's verification skills and make xl-skills work with them "seamlessly where applicable to maximise the quality of the code I ship at scale".
+
+**Evidence.** pstack was already installed and pinned (0.15.46), and `create-` / `maintain-verification-skill` were already in `land` Step 3b. Four gaps remained:
+- `create-formal-verification-skill` and `maintain-formal-verification-skill` were used nowhere, and the 2026-11-17 overlap report doesn't mention them.
+- Step 3b accepted any `.claude/skills/verify-*/SKILL.md`. The formal generator leaves the name open, so a formal skill named `verify-…` would have satisfied the app gate without driving the app.
+- The verify skill was used only at the merge, although the execution models already say that giving a subagent a way to check its own work comes before more effort or a bigger model.
+- The `SessionStart` hook for pin updates was missing from `~/.claude/settings.json`, so nobody was told that upstream had moved to 0.15.51.
+
+**What changed.**
+- `land` Step 3b: a verification skill is one with a `features/` map. A diff that touches formally checked code reruns that check, and a broken property is a `FAIL`. A fresh verifier first compares the model with the changed code and updates it where they differ, whatever the change intended, because a stale model passes and proves nothing (found by CodeRabbit, round 2); if covered code changed earlier without a recheck, `maintain-formal-verification-skill` is suggested. The result goes on a `Formal:` line under `## Verification`. Step 7 needs it to pass on the current code, so a later refactor of covered code reruns it. Only the user can waive it, as with the app gate. Creating a check is offered for concurrency, retries, state machines, parsers and money or data invariants, and never blocks.
+- Both execution models: subagents and the overall validation drive the repo's `verify-<app>` skill, and a missing one is raised at the start of the phase. `boil-the-ocean`'s done-check uses it too.
+- `grill-into-design`: the testing section says how each behavior will be driven and states any invariant worth a formal check.
+- `pstack-pin.sh`: the formal pair and `statechart` are in `DEPENDED_ON`.
+- This machine, at the user's request: the hook is back, and the pin moved from `7a58391` (0.15.46) to `3f7f415` (0.15.51). That range adds two skills to type (`/pstack:reframe`, `/pstack:no-prose`) and Lean 4 proofs in `statechart`. `docs/harness/claude-code.md` didn't change.
+
+**Considered and rejected.** Requiring a formal check to be created: it suits few changes and costs far more than a test. Counting the orchestrator's own drive as the verdict: the author checks what it meant to build. Wiring in `poteto-mode` or `principle-prove-it-works`: Step 3b and `superpowers:verification-before-completion` already do that job.
+
+**Not exercised.** No repo on this machine has a `verify-<app>` or a formal skill yet, so these paths are checked by reading only.
+
 ## 2026-12-06 — Worktrees beside the repo, not in the scratchpad; the CodeRabbit app's rate-limited check is not CI
 
 **Trigger.** The session that shipped PR #62 (issues #58 and #60) found two gaps in its retrospective, and the user asked for both fixes.

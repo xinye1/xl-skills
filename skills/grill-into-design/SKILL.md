@@ -115,7 +115,7 @@ Once you understand what's being built, propose 2-3 approaches conversationally.
 
 ### Step 7: Present the design in sections, approval gate per section
 
-Cover at minimum: architecture, components, data flow, error handling, testing, observability, deployment. Scale each section to its complexity — a few sentences for the straightforward parts, up to 200-300 words for nuanced ones.
+Cover at minimum: architecture, components, data flow, error handling, testing, observability, deployment. In testing, say how each new behavior will be driven the way a user would and what observable result proves it: that is what `land`'s verification gate checks. If the design rests on an ordering or an invariant that tests rarely reach (a race, a retry, a state machine), state it as one plain sentence, so it can be checked formally later. Scale each section to its complexity — a few sentences for the straightforward parts, up to 200-300 words for nuanced ones.
 
 Ask after each section whether it looks right so far. If the user pushes back on a section, revise that section before moving on; don't queue revisions.
 

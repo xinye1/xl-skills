@@ -30,7 +30,7 @@ pstack is Lauren Tan's ("poteto") skill set, MIT licensed, published in
 `pstack`, Claude Code variant in `harness/pstack/claude-code/`). It is installed at user scope and
 pinned to a commit (see the README).
 
-**Pinned at:** `7a583913eb1b8d1a0ee76753d1a2cf072e7b54f9` (version 0.15.46), since 2026-11-23. Before: `e58dd04` (0.15.44), from 2026-11-19; `e1cc031` (0.15.43), from 2026-11-17.
+**Pinned at:** `3f7f415a493a0d5d42c8a178469f0146e8e7f6a1` (version 0.15.51), since 2026-12-26. Before: `7a58391` (0.15.46), from 2026-11-23; `e58dd04` (0.15.44), from 2026-11-19; `e1cc031` (0.15.43), from 2026-11-17.
 
 ### Pinned, and moved only with the owner's go-ahead
 
@@ -67,6 +67,8 @@ Skills here that use it:
 | Skill | Uses | How |
 |---|---|---|
 | `land` (Step 3b) | `create-verification-skill` (and `maintain-verification-skill`) | The gate drives the change with the repo's `verify-<app>` skill. Verification is a standard step: if pstack isn't installed, or the repo has no verify skill, shipping blocks and asks to set it up. |
+| `land` (Step 3b) | `create-formal-verification-skill`, `maintain-formal-verification-skill` (and `statechart`, which the skill they generate uses to read TLA+ results) | A diff that touches code with a formal check reruns it. Creating one is offered, consent-gated, for concurrency, retries, state machines, parsers and money or data invariants. Named `formal-<area>`, so it isn't taken for the app's `verify-<app>` skill. |
+| `handover` (execution models), `execute-phased-plan`, `boil-the-ocean` | the `verify-<app>` skill that `create-verification-skill` generates | Used during the work, before `land`'s gate. It doesn't replace the fresh verifier's verdict. |
 | `land` (Step 3b) | `benchmark-checklist`, `principle-explain-the-number` | A PR that claims a measured number has the verifier check it. |
 | `land` (Step 4) | `blast-radius` | Offered, consent-gated, for a small diff touching something shared. |
 | `summarise-session` | `correct` | Offered as a follow-up when the user corrected the same kind of mistake twice. |

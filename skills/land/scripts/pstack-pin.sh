@@ -36,6 +36,7 @@ SHIPPED=harness/pstack/claude-code
 # pstack skills that xl-skills skills start or read. Keep in step with the
 # "What uses it" table in docs/upstream.md.
 DEPENDED_ON=(create-verification-skill maintain-verification-skill correct
+	create-formal-verification-skill maintain-formal-verification-skill statechart
 	show-me-your-work benchmark-checklist principle-explain-the-number blast-radius)
 SELF="bash ~/.claude/skills/land/scripts/pstack-pin.sh"
 
