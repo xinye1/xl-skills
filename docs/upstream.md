@@ -67,7 +67,7 @@ Skills here that use it:
 | Skill | Uses | How |
 |---|---|---|
 | `land` (Step 3b) | `create-verification-skill` (and `maintain-verification-skill`) | The gate drives the change with the repo's `verify-<app>` skill. Verification is a standard step: if pstack isn't installed, or the repo has no verify skill, shipping blocks and asks to set it up. |
-| `land` (Step 3b) | `create-formal-verification-skill`, `maintain-formal-verification-skill` (and `statechart`, which they use to read TLA+ results) | A diff that touches code with a formal check reruns it. Creating one is offered, consent-gated, for concurrency, retries, state machines, parsers and money or data invariants. Named `formal-<area>`, so it isn't taken for the app's `verify-<app>` skill. |
+| `land` (Step 3b) | `create-formal-verification-skill`, `maintain-formal-verification-skill` (and `statechart`, which the skill they generate uses to read TLA+ results) | A diff that touches code with a formal check reruns it. Creating one is offered, consent-gated, for concurrency, retries, state machines, parsers and money or data invariants. Named `formal-<area>`, so it isn't taken for the app's `verify-<app>` skill. |
 | `handover` (execution models), `execute-phased-plan`, `boil-the-ocean` | the `verify-<app>` skill that `create-verification-skill` generates | Used during the work, before `land`'s gate. It doesn't replace the fresh verifier's verdict. |
 | `land` (Step 3b) | `benchmark-checklist`, `principle-explain-the-number` | A PR that claims a measured number has the verifier check it. |
 | `land` (Step 4) | `blast-radius` | Offered, consent-gated, for a small diff touching something shared. |
